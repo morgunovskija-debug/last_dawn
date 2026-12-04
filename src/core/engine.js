@@ -48,9 +48,8 @@ LD.Engine = (() => {
     function setupEvents() {
         window.addEventListener('keydown', (e) => {
             if (BLOCK_SCROLL_CODES.has(e.code)) e.preventDefault();
-            if (!state.keys[e.code]) {
-                state.justPressed[e.code] = true;
-            }
+            if (state.keys[e.code] || e.repeat) return;
+            state.justPressed[e.code] = true;
             state.keys[e.code] = true;
             LD.Audio.ensureContext();
             handleGlobalShortcuts(e.code);
@@ -62,7 +61,7 @@ LD.Engine = (() => {
         });
 
         window.addEventListener('blur', () => {
-            state.keys = {};
+            clearInput();
             if (state.mode === 'playing') {
                 LD.UI.openPause();
             }
@@ -70,6 +69,12 @@ LD.Engine = (() => {
 
         window.addEventListener('resize', resize);
         resize();
+    }
+
+    function clearInput() {
+        state.keys = {};
+        state.justPressed = {};
+        state.justReleased = {};
     }
 
     function resize() {
@@ -86,6 +91,11 @@ LD.Engine = (() => {
     }
 
     function handleGlobalShortcuts(code) {
+        if (LD.Player.dead) return;
+        if ((state.mode === 'modal' || state.mode === 'paused') && !document.getElementById('mainMenu').classList.contains('hidden')) {
+            if (code === bindings.pause) LD.UI.closeModal();
+            return;
+        }
         if (state.mode === 'menu' || state.mode === 'ending') return;
 
         if (code === bindings.pause) {
@@ -277,12 +287,14 @@ LD.Engine = (() => {
                 state.hitstop -= dt;
             } else {
                 LD.Player.update(dt);
-                LD.Enemies.update(dt);
-                LD.Bosses.update(dt);
-                LD.World.update(dt);
-                updateParticlesAndProjectiles(dt);
-                updateCamera(dt);
-                LD.UI.updateHUD();
+                if (state.mode === 'playing') {
+                    LD.Enemies.update(dt);
+                    LD.Bosses.update(dt);
+                    LD.World.update(dt);
+                    updateParticlesAndProjectiles(dt);
+                    updateCamera(dt);
+                    LD.UI.updateHUD();
+                }
             }
         }
 
@@ -369,6 +381,9 @@ LD.Engine = (() => {
         spawnText,
         spawnProjectile,
         rectOverlap,
-        setMode: (m) => { state.mode = m; }
+        setMode: (m) => {
+            if (m !== state.mode) clearInput();
+            state.mode = m;
+        }
     };
 })();

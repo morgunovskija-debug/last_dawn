@@ -53,7 +53,20 @@ LD.Player = (() => {
         animTime: 0
     };
 
+    function resetMotion() {
+        p.vx = 0; p.vy = 0;
+        p.onGround = false;
+        p.blocking = false;
+        p.attackState = null;
+        p.attackHitDone = false;
+        p.comboStep = 0;
+        for (const key of Object.keys(p)) {
+            if (key.endsWith('Timer') || key === 'dodgeCooldown' || key === 'parryWindow' || key === 'attackDuration') p[key] = 0;
+        }
+    }
+
     function reset() {
+        resetMotion();
         p.x = 100; p.y = 440; p.vx = 0; p.vy = 0;
         p.facing = 1; p.onGround = false; p.dead = false;
         p.level = 1; p.xp = 0; p.xpNext = 100; p.skillPoints = 0;
@@ -84,6 +97,7 @@ LD.Player = (() => {
     }
 
     function fullRestore() {
+        resetMotion();
         recalcStats();
         p.hp = p.maxHp;
         p.stamina = p.maxStamina;
@@ -147,7 +161,7 @@ LD.Player = (() => {
     }
 
     function useQuickPotion() {
-        if (p.dead) return;
+        if (p.dead || LD.Engine.state.mode !== 'playing') return;
         const idx = LD.Inventory.items.findIndex(i => i.id === 'greater_potion' || i.id === 'healing_potion');
         if (idx === -1) {
             LD.UI.toast('No healing potions left!');
@@ -157,6 +171,7 @@ LD.Player = (() => {
     }
 
     function castResonator() {
+        if (p.dead || LD.Engine.state.mode !== 'playing') return;
         const ab = ABILITIES[p.activeAbilityIdx];
         if (!ab || !p.unlockedAbilities.includes(ab.id)) return;
         const costMult = Math.max(0.65, 1 - (LD.World.state.hqLevels.research * 0.1));
@@ -245,7 +260,9 @@ LD.Player = (() => {
 
         if (p.hp <= 0) {
             p.dead = true;
-            setTimeout(() => LD.UI.openDeathModal(), 900);
+            setTimeout(() => {
+                if (p.dead && LD.Engine.state.mode === 'playing') LD.UI.openDeathModal();
+            }, 900);
         }
     }
 
@@ -281,6 +298,7 @@ LD.Player = (() => {
         // Controls
         const E = LD.Engine;
         if (E.wasPressed('interact')) LD.World.interact();
+        if (E.state.mode !== 'playing') return;
         if (E.wasPressed('heal')) useQuickPotion();
         if (E.wasPressed('switchWeapon')) LD.Inventory.cycleWeapon();
         if (E.wasPressed('resonator')) castResonator();
@@ -456,6 +474,7 @@ LD.Player = (() => {
     return Object.assign(p, {
         ABILITIES,
         reset,
+        resetMotion,
         recalcStats,
         fullRestore,
         gainXP,

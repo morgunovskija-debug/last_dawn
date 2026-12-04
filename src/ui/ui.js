@@ -437,6 +437,7 @@ LD.UI = (() => {
     }
 
     function renderSaveLoad(isMenuLoad) {
+        modalBody.innerHTML = '';
         const info = document.createElement('p');
         info.className = 'small-note';
         info.textContent = isMenuLoad ? 'Choose a saved adventure to resume:' : 'Save or load your journey across 3 manual slots or the latest autosave.';
@@ -462,7 +463,10 @@ LD.UI = (() => {
             modalBody.appendChild(row);
 
             const sb = row.querySelector('[data-act="save"]');
-            if (sb) sb.onclick = () => { LD.SaveSystem.save(slotId); LD.UI.toast(`Saved to ${label}`); renderSaveLoad(isMenuLoad); };
+            if (sb) sb.onclick = () => {
+                LD.UI.toast(LD.SaveSystem.save(slotId) ? `Saved to ${label}` : 'Save failed. Check browser storage space and permissions.');
+                renderSaveLoad(isMenuLoad);
+            };
             const lb = row.querySelector('[data-act="load"]');
             if (lb) lb.onclick = () => {
                 if (LD.SaveSystem.load(slotId)) {

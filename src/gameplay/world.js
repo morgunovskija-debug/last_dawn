@@ -20,6 +20,10 @@ LD.World = (() => {
     };
 
     function reset() {
+        state.region = null;
+        state.stormTimer = 0;
+        state.hazardCooldown = 0;
+        state.nearbyInteractable = null;
         state.currentRegionId = 'forgotten_lands';
         state.unlockedRegions = ['hq', 'forgotten_lands'];
         state.flags = {};
@@ -58,6 +62,7 @@ LD.World = (() => {
         LD.Enemies.spawnForRegion(reg);
 
         const p = LD.Player;
+        p.resetMotion();
         p.x = spawnX !== null ? spawnX : reg.spawn.x;
         p.y = reg.spawn.y;
         p.vx = 0;
@@ -452,6 +457,7 @@ LD.World = (() => {
 
     return {
         state,
+        get region() { return state.region; },
         reset,
         recalcCorruption,
         loadRegion,

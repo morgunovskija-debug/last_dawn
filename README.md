@@ -57,15 +57,18 @@ initialization order, dependencies and extension rules.
 
 ## Development Checks
 
-The game has no build step or runtime dependencies. Node.js 18+ is only needed
+The game has no build step or runtime dependencies. Node.js 22+ is only needed
 for the automated checks:
 
 ```bash
 node --test
 ```
 
-The checks validate local HTML resources, script coverage and initialization,
-then exercise new-game startup and a save/load round trip with browser API stubs.
+The checks validate local HTML resources and script coverage, then run gameplay
+regressions in headless Chrome or Edge with an isolated temporary browser profile.
+They cover movement, jumping, camera tracking, menus, combat, bosses, interaction
+and saves. Set `CHROME_PATH` if Chromium is installed at a custom path; browser
+checks are skipped if no supported browser is found.
 
 ## Extending the Game
 

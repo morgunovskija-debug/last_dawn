@@ -119,11 +119,11 @@ LD.SaveSystem = (() => {
         p.dead = false;
         p.recalcStats();
         p.hp = Math.max(10, Math.min(p.maxHp, data.player.hp || p.maxHp));
-        p.stamina = Math.min(p.maxStamina, data.player.stamina || p.maxStamina);
-        p.solar = Math.min(p.maxSolar, data.player.solar || 50);
+        p.stamina = Math.max(0, Math.min(p.maxStamina, data.player.stamina ?? p.maxStamina));
+        p.solar = Math.max(0, Math.min(p.maxSolar, data.player.solar ?? 50));
 
         LD.World.loadRegion(data.regionId || 'forgotten_lands', data.player.x);
-        p.y = data.player.y || p.y;
+        p.y = data.player.y ?? p.y;
         return true;
     }
 
