@@ -304,6 +304,22 @@ LD.World = (() => {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
+        const background = { ashen_desert: 'desert', underground_kingdom: 'cavern', heart_of_sun: 'core' }[state.currentRegionId] || 'landscape';
+        const landscape = LD.Art.images[background];
+        if (landscape) {
+            const width = Math.max(w * 1.15, h * landscape.naturalWidth / landscape.naturalHeight);
+            const height = width * landscape.naturalHeight / landscape.naturalWidth;
+            const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, state.region.width - cam.w)));
+            ctx.drawImage(landscape, -(width - w) * progress, -(height - h) * 0.3, width, height);
+            ctx.fillStyle = state.currentRegionId === 'hq' ? 'rgba(10,25,44,0.3)' : 'rgba(7,15,22,0.12)';
+            ctx.fillRect(0, 0, w, h);
+            if (state.corruption > 35) {
+                ctx.fillStyle = `rgba(160,25,40,${(state.corruption - 35) / 220})`;
+                ctx.fillRect(0, 0, w, h);
+            }
+            return;
+        }
+
         // Solar corruption crimson veil
         if (state.corruption > 35) {
             ctx.fillStyle = `rgba(180, 30, 45, ${((state.corruption - 35) / 100) * 0.32})`;
@@ -345,6 +361,17 @@ LD.World = (() => {
     function renderWorld(ctx, cam) {
         const reg = state.region;
         if (!reg) return;
+        const time = state.stormTimer;
+
+        function glow(x, y, color, radius) {
+            ctx.save();
+            ctx.globalAlpha = 0.12 + Math.sin(time * 3 + x) * 0.035;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(x, y, radius, radius * 0.7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
 
         // Platforms & Ground
         for (const pl of reg.platforms) {
@@ -358,6 +385,37 @@ LD.World = (() => {
             for (let tx = pl.x; tx < pl.x + pl.w; tx += 32) {
                 ctx.fillRect(tx, pl.y + 8, 2, Math.min(10, pl.h - 8));
             }
+            // Deterministic stone courses keep the foreground readable against the painted scenery.
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(pl.x, pl.y, pl.w, pl.h);
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(6,12,18,0.3)';
+            ctx.lineWidth = 1;
+            const left = Math.max(pl.x, Math.floor(cam.x / 56) * 56 - 56);
+            const right = Math.min(pl.x + pl.w, cam.x + cam.w + 56);
+            for (let row = 0; row < Math.min(pl.h, cam.h) / 24; row++) {
+                const y = pl.y + 12 + row * 24;
+                ctx.beginPath();
+                ctx.moveTo(left, y);
+                ctx.lineTo(right, y);
+                for (let x = left - (row % 2) * 28; x < right; x += 56) {
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, y + 24);
+                }
+                ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(170,195,160,0.23)';
+            for (let x = left; x < right; x += 13) {
+                const height = 2 + Math.abs(Math.sin(x * 7.1)) * 4;
+                ctx.fillRect(x, pl.y, 5, height);
+            }
+            const shade = ctx.createLinearGradient(0, pl.y + 6, 0, pl.y + Math.min(180, pl.h));
+            shade.addColorStop(0, 'rgba(4,9,15,0)');
+            shade.addColorStop(1, 'rgba(4,9,15,0.72)');
+            ctx.fillStyle = shade;
+            ctx.fillRect(pl.x, pl.y + 6, pl.w, pl.h);
+            ctx.restore();
         }
 
         // HQ Stations visual structures
@@ -390,6 +448,8 @@ LD.World = (() => {
         // Mechanisms
         for (const m of reg.mechanisms || []) {
             const done = state.activatedMechanisms.includes(m.id);
+            glow(m.x, m.y, done ? '#48c9e8' : '#f5b942', 38);
+            if (LD.Art.drawProp(ctx, 'pillar', m.x, m.y + 40, 70, 105)) continue;
             ctx.fillStyle = done ? '#48c9e8' : '#58627a';
             ctx.fillRect(m.x - 12, m.y - 24, 24, 60);
             ctx.fillStyle = done ? '#fff' : '#f5b942';
@@ -399,6 +459,8 @@ LD.World = (() => {
         // Chests
         for (const ch of reg.chests || []) {
             const opened = state.openedChests.includes(ch.id);
+            if (!opened) glow(ch.x, ch.y + 6, ch.isSecret ? '#a76df2' : '#f5b942', 30);
+            if (LD.Art.drawProp(ctx, opened ? 'open' : 'closed', ch.x, ch.y + 28, 66, 74)) continue;
             ctx.fillStyle = opened ? '#3e3a32' : (ch.isSecret ? '#7e4cc7' : '#8c5a2b');
             ctx.fillRect(ch.x - 16, ch.y, 32, 22);
             ctx.fillStyle = opened ? '#666' : '#f5b942';
@@ -409,6 +471,22 @@ LD.World = (() => {
         // Interactables
         for (const it of reg.interactables || []) {
             if (it.type === 'portal') {
+                glow(it.x, it.y, '#48c9e8', 54);
+                ctx.save();
+                ctx.translate(it.x, it.y);
+                ctx.strokeStyle = '#8ff6ff';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 7; i++) {
+                    const angle = time * 1.8 + i * Math.PI * 2 / 7;
+                    const x = Math.cos(angle) * 25;
+                    const y = Math.sin(angle) * 43;
+                    ctx.fillStyle = '#c7fbff';
+                    ctx.fillRect(x - 1, y - 1, 3, 3);
+                }
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 23 + Math.sin(time * 3) * 2, 43, 0, time, time + Math.PI * 1.5);
+                ctx.stroke();
+                ctx.restore();
                 ctx.fillStyle = 'rgba(72, 201, 232, 0.28)';
                 ctx.beginPath();
                 ctx.ellipse(it.x, it.y, 20, 40, 0, 0, Math.PI * 2);
@@ -417,16 +495,22 @@ LD.World = (() => {
                 ctx.lineWidth = 2;
                 ctx.stroke();
             } else if (it.type === 'shrine') {
+                glow(it.x, it.y, '#54d68c', 46);
+                if (LD.Art.drawProp(ctx, 'shrine', it.x, it.y + 55, 86, 110)) continue;
                 ctx.fillStyle = '#44c788';
                 ctx.fillRect(it.x - 8, it.y - 14, 16, 42);
                 ctx.fillStyle = '#fff3b0';
                 ctx.fillRect(it.x - 4, it.y - 24, 8, 8);
             } else if (it.type === 'lore') {
+                glow(it.x, it.y, '#5aa9ff', 30);
+                if (LD.Art.drawProp(ctx, 'lore', it.x, it.y + 30, 55, 65)) continue;
                 ctx.fillStyle = '#5aa9ff';
                 ctx.fillRect(it.x - 10, it.y - 10, 20, 28);
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(it.x - 6, it.y - 4, 12, 3);
             } else {
+                glow(it.x, it.y, '#f5b942', 42);
+                if (LD.Art.drawProp(ctx, 'terminal', it.x, it.y + 56, 90, 100)) continue;
                 ctx.fillStyle = '#f5b942';
                 ctx.fillRect(it.x - 14, it.y - 18, 28, 44);
                 ctx.fillStyle = '#111';
@@ -438,7 +522,11 @@ LD.World = (() => {
         for (const npc of reg.npcs || []) {
             if (npc.requiresFlag && !state.flags[npc.requiresFlag]) continue;
             const spr = LD.Sprites.getNpcSprite(npc.sprite);
-            ctx.drawImage(spr, npc.x - spr.width / 2, npc.y - spr.height + 64);
+            ctx.save();
+            ctx.translate(npc.x, npc.y + 64);
+            ctx.scale(1, 1 + Math.sin(time * 2 + npc.x) * 0.015);
+            ctx.drawImage(spr, -spr.width / 2, -spr.height);
+            ctx.restore();
             ctx.fillStyle = '#f5b942';
             ctx.font = 'bold 12px sans-serif';
             ctx.textAlign = 'center';
@@ -448,10 +536,16 @@ LD.World = (() => {
 
         // Ground Loot
         for (const l of state.groundLoot) {
+            const bob = Math.sin(time * 4 + l.x) * 3;
+            glow(l.x, l.y, l.itemId ? '#5aa9ff' : '#f5b942', 16);
+            ctx.save();
+            ctx.translate(l.x, l.y + bob);
+            ctx.rotate(time * 1.5);
             ctx.fillStyle = l.itemId ? '#5aa9ff' : '#f5b942';
-            ctx.fillRect(l.x - 5, l.y - 5, 10, 10);
+            ctx.fillRect(-5, -5, 10, 10);
             ctx.fillStyle = '#fff';
-            ctx.fillRect(l.x - 2, l.y - 2, 4, 4);
+            ctx.fillRect(-2, -2, 4, 4);
+            ctx.restore();
         }
     }
 

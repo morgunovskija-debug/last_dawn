@@ -1,6 +1,8 @@
 # LAST DAWN — 2D Browser Action RPG
 
-**LAST DAWN** is a modular HTML5 Canvas, CSS3, and ES6+ JavaScript 2D side-scrolling Action RPG featuring procedural pixel art, synthesized Web Audio music & SFX, real-time melee/ranged combat, the Solar Resonator artifact, 5 interconnected regions + Headquarters, 3 major multi-phase bosses with relationship outcomes, quests, equipment, persistent 3-slot `localStorage` saves, and 4+ endings.
+**LAST DAWN** is a modular HTML5 Canvas, CSS3, and ES6+ JavaScript 2D side-scrolling Action RPG featuring generated fantasy backgrounds and character artwork, animated sprites with procedural fallbacks, synthesized Web Audio music & SFX, real-time melee/ranged combat, the Solar Resonator artifact, 5 interconnected regions + Headquarters, 3 major multi-phase bosses with relationship outcomes, quests, equipment, persistent 3-slot `localStorage` saves, and 4+ endings.
+
+Artwork, atlas layouts and original ImageGen prompts: [assets/art/README.md](assets/art/README.md).
 
 ## How to Run
 

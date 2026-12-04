@@ -116,6 +116,7 @@ LD.Bosses = (() => {
         const p = LD.Player;
         const reg = LD.World.region;
         active.animTime += dt;
+        for (const illusion of active.illusions) illusion.life -= dt;
         if (active.hurtTimer > 0) active.hurtTimer -= dt;
 
         const dx = (p.x + p.w / 2) - (active.x + active.w / 2);
@@ -344,7 +345,6 @@ LD.Bosses = (() => {
         // Illusions (Nyx Phase 2)
         for (const il of active.illusions || []) {
             if (il.life <= 0) continue;
-            il.life -= 0.016;
             ctx.save();
             ctx.globalAlpha = 0.45;
             ctx.drawImage(spr, il.x, il.y - 16);
@@ -354,6 +354,9 @@ LD.Bosses = (() => {
         ctx.save();
         ctx.translate(Math.round(active.x + active.w / 2), Math.round(active.y + active.h));
         ctx.scale(active.facing, 1);
+        const breath = Math.sin(active.animTime * (active.id === 'solara' ? 7 : 3));
+        ctx.scale(1 + breath * 0.025, 1 - breath * 0.018);
+        ctx.rotate(active.warnTimer > 0 ? -0.08 : breath * 0.018);
         if (active.hurtTimer > 0) ctx.filter = 'brightness(2.2)';
         ctx.drawImage(spr, -spr.width / 2, -spr.height);
         ctx.restore();

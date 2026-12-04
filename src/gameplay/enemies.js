@@ -163,6 +163,9 @@ LD.Enemies = (() => {
             ctx.save();
             ctx.translate(Math.round(en.x + en.w / 2), Math.round(en.y + en.h));
             ctx.scale(en.facing, 1);
+            const stride = Math.sin(en.animTime * (Math.abs(en.vx) > 20 ? 12 : 3));
+            ctx.scale(1 + stride * 0.025, 1 - stride * 0.025);
+            ctx.rotate(en.windupTimer > 0 ? -0.12 : stride * 0.025);
             if (en.hurtTimer > 0) ctx.filter = 'brightness(2)';
             ctx.drawImage(spr, -spr.width / 2, -spr.height);
             ctx.restore();

@@ -430,7 +430,9 @@ LD.Player = (() => {
 
     function render(ctx) {
         const pose = getPose();
-        const step = Math.floor(p.animTime * 8) % 2;
+        const step = p.attackState
+            ? Math.min(3, Math.floor((1 - p.attackTimer / p.attackDuration) * 4))
+            : Math.floor(p.animTime * (pose === 'run' ? 12 : 5)) % 4;
         const spr = LD.Sprites.getPlayerSprite(pose, step);
 
         ctx.save();
@@ -441,6 +443,14 @@ LD.Player = (() => {
         const cy = Math.round(p.y + p.h);
         ctx.translate(cx, cy);
         ctx.scale(p.facing, 1);
+        if (p.dead) {
+            ctx.translate(0, -12);
+            ctx.rotate(Math.PI / 2);
+        } else if (pose === 'hurt') {
+            ctx.rotate(-0.12);
+        } else if (pose === 'idle' || pose === 'block') {
+            ctx.scale(1, 1 + Math.sin(p.animTime * 3) * 0.012);
+        }
         ctx.drawImage(spr, -spr.width / 2, -spr.height);
 
         // Weapon slash trail visual

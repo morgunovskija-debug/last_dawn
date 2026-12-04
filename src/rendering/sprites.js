@@ -82,12 +82,22 @@ LD.Sprites = (() => {
     }
 
     function getPlayerSprite(pose, step) {
+        const row = pose === 'run' || pose === 'walk' ? 1 :
+            pose.startsWith('attack') ? 2 : ['jump', 'fall', 'dodge'].includes(pose) ? 3 : 0;
+        const column = pose === 'jump' ? 1 : pose === 'fall' ? 3 : pose === 'dodge' ? 2 : step % 4;
+        const art = LD.Art.frame('hero', 4, 4, column, row, 80, 80);
+        if (art) return art;
         const key = `p_${pose}_${step}`;
         if (!cache[key]) cache[key] = createPlayerFrame(pose, step);
         return cache[key];
     }
 
     function getEnemySprite(type, frame) {
+        const index = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
+            'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'].indexOf(type);
+        const artSize = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(type) ? 80 : 64;
+        const art = index >= 0 && LD.Art.frame('actors', 4, 3, index % 4, Math.floor(index / 4), artSize, artSize);
+        if (art) return art;
         const key = `e_${type}_${frame}`;
         if (cache[key]) return cache[key];
 
@@ -161,6 +171,9 @@ LD.Sprites = (() => {
     }
 
     function getBossSprite(bossId, phase, frame) {
+        const index = ['argos', 'solara', 'nyx', 'solaris_vessel'].indexOf(bossId);
+        const art = index >= 0 && LD.Art.frame('actors', 4, 3, index, 2, 160, 160);
+        if (art) return art;
         const key = `b_${bossId}_${phase}_${frame}`;
         if (cache[key]) return cache[key];
 
@@ -244,6 +257,9 @@ LD.Sprites = (() => {
         if (spriteType === 'argos_npc') return getBossSprite('argos', 1, 0);
         if (spriteType === 'solara_npc') return getBossSprite('solara', 1, 0);
         if (spriteType === 'nyx_npc') return getBossSprite('nyx', 1, 0);
+        const index = spriteType === 'npc_elder' ? 0 : spriteType === 'npc_scholar' ? 1 : 2;
+        const art = LD.Art.frame('npcs', 3, 1, index, 0, 74, 74);
+        if (art) return art;
 
         const { c, ctx } = makeCanvas(48, 64);
         ctx.scale(2, 2);
