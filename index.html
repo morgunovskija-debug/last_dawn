@@ -36,50 +36,32 @@
 
         <!-- Gameplay HUD -->
         <div id="hud" class="hud hidden">
-            <div class="hud-top-left">
+            <section class="hud-top-left" aria-label="Player status">
                 <div class="player-badge">
                     <span id="hudLevel" class="level-pill">LV 1</span>
-                    <span id="hudRegion" class="region-name">Forgotten Lands</span>
+                    <div class="player-location"><span class="hud-eyebrow">The wanderer</span><span id="hudRegion" class="region-name">Forgotten Lands</span></div>
                 </div>
                 <div class="bars-stack">
-                    <div class="stat-bar hp-bar">
-                        <div id="hudHpFill" class="bar-fill"></div>
-                        <span id="hudHpText" class="bar-text">100 / 100</span>
-                    </div>
-                    <div class="stat-bar stam-bar">
-                        <div id="hudStamFill" class="bar-fill"></div>
-                        <span id="hudStamText" class="bar-text">100 / 100</span>
-                    </div>
-                    <div class="stat-bar solar-bar">
-                        <div id="hudSolarFill" class="bar-fill"></div>
-                        <span id="hudSolarText" class="bar-text">50 / 100</span>
-                    </div>
-                    <div class="stat-bar xp-bar">
-                        <div id="hudXpFill" class="bar-fill"></div>
-                        <span id="hudXpText" class="bar-text">XP 0 / 100</span>
-                    </div>
+                    <div class="resource-row"><div class="resource-heading"><span>Vitality</span><span id="hudHpText">100 / 100</span></div><div class="stat-bar hp-bar"><div id="hudHpFill" class="bar-fill"></div></div></div>
+                    <div class="resource-row"><div class="resource-heading"><span>Stamina</span><span id="hudStamText">100 / 100</span></div><div class="stat-bar stam-bar"><div id="hudStamFill" class="bar-fill"></div></div></div>
+                    <div class="resource-row"><div class="resource-heading"><span>Solar energy</span><span id="hudSolarText">50 / 100</span></div><div class="stat-bar solar-bar"><div id="hudSolarFill" class="bar-fill"></div></div></div>
+                    <div class="resource-row xp-row"><div class="resource-heading"><span>Experience</span><span id="hudXpText">XP 0 / 100</span></div><div class="stat-bar xp-bar"><div id="hudXpFill" class="bar-fill"></div></div></div>
                 </div>
-            </div>
+            </section>
 
             <div class="hud-top-right">
-                <div class="corruption-widget" title="Solar Corruption Level">
-                    <span class="widget-label">SOLAR INSTABILITY</span>
-                    <div class="stat-bar corr-bar">
-                        <div id="hudCorrFill" class="bar-fill"></div>
-                        <span id="hudCorrText" class="bar-text">15%</span>
-                    </div>
-                </div>
-                <div class="shards-widget">
-                    <span class="shard-icon">◆</span>
-                    <span id="hudShards">0</span> Shards
-                </div>
-                <div class="hud-quick-buttons">
-                    <button class="hud-btn" data-panel="inventory" title="Inventory (I)">[I] Bag</button>
-                    <button class="hud-btn" data-panel="character" title="Character & Equipment (C)">[C] Gear</button>
-                    <button class="hud-btn" data-panel="map" title="World Map (M)">[M] Map</button>
-                    <button class="hud-btn" data-panel="quests" title="Quest Journal (Tab)">[Tab] Quests</button>
-                    <button class="hud-btn" id="btnHudPause" title="Pause (Esc)">[Esc]</button>
-                </div>
+                <section class="corruption-widget" aria-label="Solar instability">
+                    <div class="corruption-heading"><span class="instability-sigil" aria-hidden="true">◈</span><span class="widget-label">Solar instability</span><span id="hudCorrText">15%</span></div>
+                    <div class="stat-bar corr-bar"><div id="hudCorrFill" class="bar-fill"></div></div>
+                </section>
+                <div class="shards-widget"><canvas id="hudShardIcon" width="48" height="48" aria-hidden="true"></canvas><span id="hudShards">0</span><span>Shards</span></div>
+                <nav class="hud-quick-buttons" aria-label="Game panels">
+                    <button class="hud-btn" data-panel="inventory" title="Inventory (I)" aria-label="Inventory"><kbd>I</kbd><span>Bag</span></button>
+                    <button class="hud-btn" data-panel="character" title="Character & Equipment (C)" aria-label="Character and equipment"><kbd>C</kbd><span>Gear</span></button>
+                    <button class="hud-btn" data-panel="map" title="World Map (M)" aria-label="World map"><kbd>M</kbd><span>Map</span></button>
+                    <button class="hud-btn" data-panel="quests" title="Quest Journal (Tab)" aria-label="Quest journal"><kbd>Tab</kbd><span>Quests</span></button>
+                    <button class="hud-btn" id="btnHudPause" title="Pause (Esc)" aria-label="Pause game"><kbd>Esc</kbd><span>Pause</span></button>
+                </nav>
             </div>
 
             <!-- Boss Health Bar -->
@@ -96,27 +78,19 @@
 
             <!-- Bottom Loadout Bar -->
             <div class="hud-bottom">
-                <div class="slot-box" id="hudWeaponSlot" title="Equipped Weapon (Click or R to switch)">
-                    <span class="slot-key">J/K/L</span>
-                    <canvas id="hudWeaponIcon" width="32" height="32"></canvas>
-                    <span id="hudWeaponName" class="slot-label">Rustblade</span>
-                </div>
-                <div class="slot-box" id="hudResonatorSlot" title="Solar Resonator Ability (Q to cast, 1-6 to select)">
-                    <span class="slot-key">Q</span>
-                    <div id="hudResonatorOrb" class="resonator-orb">☀</div>
-                    <span id="hudResonatorName" class="slot-label">Solar Burst</span>
-                </div>
-                <div class="slot-box" id="hudPotionSlot" title="Use Healing Tonic (H)">
-                    <span class="slot-key">H</span>
-                    <canvas id="hudPotionIcon" width="32" height="32"></canvas>
-                    <span id="hudPotionCount" class="slot-label">Potions: 2</span>
-                </div>
-                <div class="slot-box controls-mini">
-                    <span><b>Shift</b> Dodge</span>
-                    <span><b>F</b> Block/Parry</span>
-                    <span><b>1-6</b> Resonator</span>
-                    <span><b>E</b> Interact</span>
-                </div>
+                <div class="controls-mini"><span><kbd>Shift</kbd> Dodge</span><span><kbd>F</kbd> Block / Parry</span><span><kbd>1–6</kbd> Abilities</span><span><kbd>E</kbd> Interact</span></div>
+                <button type="button" class="slot-box weapon-slot" id="hudWeaponSlot" title="Switch equipped weapon (R)">
+                    <canvas id="hudWeaponIcon" width="64" height="64" aria-hidden="true"></canvas>
+                    <span class="slot-info"><span class="slot-type">Weapon · J / K / L</span><span id="hudWeaponName" class="slot-label">Rustblade</span></span><kbd class="slot-key">R</kbd>
+                </button>
+                <button type="button" class="slot-box resonator-slot" id="hudResonatorSlot" title="Cast Solar Resonator (Q); select ability with 1–6">
+                    <canvas id="hudResonatorOrb" width="64" height="64" aria-hidden="true"></canvas>
+                    <span class="slot-info"><span class="slot-type">Solar resonator</span><span id="hudResonatorName" class="slot-label">Solar Burst</span></span><kbd class="slot-key">Q</kbd>
+                </button>
+                <button type="button" class="slot-box potion-slot" id="hudPotionSlot" title="Use healing potion (H)">
+                    <canvas id="hudPotionIcon" width="64" height="64" aria-hidden="true"></canvas>
+                    <span class="slot-info"><span class="slot-type">Recovery</span><span id="hudPotionCount" class="slot-label">Potions: 2</span></span><kbd class="slot-key">H</kbd>
+                </button>
             </div>
 
             <!-- Region Banner & Notifications -->

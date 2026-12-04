@@ -13,6 +13,8 @@ LD.UI = (() => {
 
     let activePanel = null;
     let lastWeaponRendered = null;
+    let lastAbilityRendered = null;
+    let hudArtReady = false;
     let bannerTimeout = null;
 
     function toast(msg) {
@@ -74,20 +76,44 @@ LD.UI = (() => {
         document.getElementById('hudShards').textContent = LD.Inventory.shards;
 
         const wItem = LD.Combat.getWeaponItem();
+        const artReady = !!LD.Art.images.hud;
+        if (artReady !== hudArtReady) {
+            hudArtReady = artReady;
+            lastWeaponRendered = null;
+            lastAbilityRendered = null;
+        }
         document.getElementById('hudWeaponName').textContent = wItem.name;
         if (lastWeaponRendered !== wItem.id) {
             lastWeaponRendered = wItem.id;
             const wCtx = document.getElementById('hudWeaponIcon').getContext('2d');
-            LD.Sprites.drawItemIcon(wCtx, wItem, 32);
+            LD.Sprites.drawItemIcon(wCtx, wItem, 64);
             const pCtx = document.getElementById('hudPotionIcon').getContext('2d');
-            LD.Sprites.drawItemIcon(pCtx, LD.ITEMS.healing_potion, 32);
+            LD.Sprites.drawItemIcon(pCtx, LD.ITEMS.healing_potion, 64);
+            const shard = LD.Art.frame('hud', 4, 4, 2, 3, 48, 48);
+            const shardCtx = document.getElementById('hudShardIcon').getContext('2d');
+            shardCtx.clearRect(0, 0, 48, 48);
+            if (shard) shardCtx.drawImage(shard, 0, 0);
+            else { shardCtx.fillStyle = '#dcb573'; shardCtx.fillRect(18, 18, 12, 12); }
         }
 
         const ab = LD.Player.ABILITIES[p.activeAbilityIdx];
         document.getElementById('hudResonatorName').textContent = ab ? ab.name : 'Resonator';
+        if (lastAbilityRendered !== p.activeAbilityIdx) {
+            lastAbilityRendered = p.activeAbilityIdx;
+            const index = 8 + p.activeAbilityIdx;
+            const art = LD.Art.frame('hud', 4, 4, index % 4, Math.floor(index / 4), 64, 64);
+            const ctx = document.getElementById('hudResonatorOrb').getContext('2d');
+            ctx.clearRect(0, 0, 64, 64);
+            if (art) ctx.drawImage(art, 0, 0);
+            else { ctx.fillStyle = '#f5b942'; ctx.beginPath(); ctx.arc(32, 32, 16, 0, Math.PI * 2); ctx.fill(); }
+        }
 
         const potCount = LD.Inventory.count('healing_potion') + LD.Inventory.count('greater_potion');
         document.getElementById('hudPotionCount').textContent = `Potions: ${potCount}`;
+        const active = LD.Engine.state.mode === 'playing' && !p.dead;
+        document.getElementById('hudWeaponSlot').disabled = !active;
+        document.getElementById('hudPotionSlot').disabled = !active || potCount === 0;
+        document.getElementById('hudResonatorSlot').disabled = !active;
     }
 
     function showGameUI() {
@@ -634,7 +660,9 @@ LD.UI = (() => {
     document.querySelectorAll('.hud-btn[data-panel]').forEach(btn => {
         btn.onclick = () => openPanel(btn.dataset.panel);
     });
-    document.getElementById('hudWeaponSlot').onclick = () => LD.Inventory.cycleWeapon();
+    document.getElementById('hudWeaponSlot').onclick = () => {
+        if (LD.Engine.state.mode === 'playing' && !LD.Player.dead) LD.Inventory.cycleWeapon();
+    };
     document.getElementById('hudPotionSlot').onclick = () => LD.Player.useQuickPotion();
     document.getElementById('hudResonatorSlot').onclick = () => LD.Player.castResonator();
 

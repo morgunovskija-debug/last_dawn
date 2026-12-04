@@ -276,6 +276,14 @@ LD.Sprites = (() => {
 
     function drawItemIcon(ctx, item, size = 32) {
         ctx.clearRect(0, 0, size, size);
+        const index = ['sword', 'greatsword', 'axe', 'dagger', 'spear', 'bow', 'staff'].indexOf(item.weaponCat);
+        const icon = item.slot === 'weapon' && index >= 0 ? index :
+            ['healing_potion', 'greater_potion'].includes(item.id) ? 7 : item.id === 'solar_vial' ? 8 : -1;
+        const art = icon >= 0 && LD.Art.frame('hud', 4, 4, icon % 4, Math.floor(icon / 4), size, size);
+        if (art) {
+            ctx.drawImage(art, 0, 0, size, size);
+            return;
+        }
         ctx.imageSmoothingEnabled = false;
         const rarity = (LD.RARITIES[item.rarity] || LD.RARITIES.common).color;
         ctx.fillStyle = 'rgba(20, 24, 38, 0.9)';

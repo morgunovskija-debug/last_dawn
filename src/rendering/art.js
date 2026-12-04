@@ -7,7 +7,8 @@ LD.Art = (() => {
     const files = {
         landscape: 'asterion-dusk.png', hero: 'wanderer-sheet.png',
         actors: 'creatures-atlas.png', props: 'relics-atlas.png', npcs: 'travelers-atlas.png',
-        desert: 'ashen-desert.png', cavern: 'underground-kingdom.png', core: 'solar-forge.png'
+        desert: 'ashen-desert.png', cavern: 'underground-kingdom.png', core: 'solar-forge.png',
+        hud: 'hud-icons.png'
     };
     const ready = Promise.all(Object.entries(files).map(([id, file]) => new Promise(resolve => {
         const image = new Image();
