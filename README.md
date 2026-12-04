@@ -37,27 +37,39 @@ Then visit `http://localhost:8000`.
 
 ## Project Structure
 
-- `index.html`, `style.css` — Game viewport, HUD, dialogue box, and modal interfaces.
-- `data/items-data.js` — 7 weapon categories, 7 gear slots, 5 rarities, consumables, materials, quest items, lore documents.
-- `data/world-data.js` — Headquarters + 5 regions (`Forgotten Lands`, `Ashen Desert`, `Underground Kingdom`, `City of the Last Light`, `Heart of the Sun`).
-- `data/quests-data.js` — Main, Side, Boss Personal, Hidden, and Collection quests.
-- `data/dialogue-data.js` — Branching NPC, Boss outcome, Ally HQ, and Ending dialogues.
-- `sprites.js` — Procedural offscreen-canvas pixel-art sprite and icon generator.
-- `audio.js` — Web Audio API synthesizer for adaptive music and combat/UI SFX.
-- `engine.js` — Game loop (`requestAnimationFrame`), input, camera, particles, projectiles.
-- `player.js` — Physics, movement, progression, skill points, 6 Solar Resonator powers.
-- `combat.js` — Melee hitboxes, projectiles, crits, knockback, damage numbers.
-- `enemies.js` — 8 enemy archetypes with patrol, detection, windup telegraphs, and loot drops.
-- `bosses.js` — Argos, Solara, Nyx, and the Solaris Containment Vessel (3 phases + outcomes).
-- `items.js`, `inventory.js` — Equipment comparison, sorting, dismantling, stacking, weapon cycling.
-- `quests.js`, `dialogue.js` — Quest progression, relationship trust, and branching choices.
-- `world.js` — Region loading, HQ station upgrades, Solar Corruption system, hazards, mechanisms.
-- `save-system.js` — Versioned `localStorage` persistence (Autosave + 3 manual slots + corruption handling).
-- `ui.js`, `main.js` — HUD updates, all menus/modals, endings, and game startup.
+```text
+index.html             # Browser entry point and ordered script loading
+src/
+  main.js              # Application startup and main menu actions
+  core/                # Game loop, input, camera and transient effects
+  gameplay/            # Player, enemies, bosses, combat and world simulation
+  systems/             # Items, inventory, quests and dialogue
+  data/                # Item, region, quest and dialogue definitions
+  platform/            # Web Audio and localStorage persistence
+  rendering/           # Procedural sprites and item icons
+  ui/                  # HUD, menus, overlays and styles
+docs/                  # Architecture and development conventions
+tests/                 # Dependency-free structural and startup checks
+```
+
+See [docs/architecture.md](docs/architecture.md) for module responsibilities,
+initialization order, dependencies and extension rules.
+
+## Development Checks
+
+The game has no build step or runtime dependencies. Node.js 18+ is only needed
+for the automated checks:
+
+```bash
+node --test
+```
+
+The checks validate local HTML resources, script coverage and initialization,
+then exercise new-game startup and a save/load round trip with browser API stubs.
 
 ## Extending the Game
 
-- **Add Weapons/Gear**: Add an entry to `LD.ITEMS` in `data/items-data.js`.
-- **Add Regions**: Add a region entry to `LD.REGIONS` in `data/world-data.js` and link portals.
-- **Add Enemies**: Add stats/behavior to `TEMPLATES` in `enemies.js` and draw its sprite in `sprites.js`.
-- **Add Quests/Dialogues**: Add entries to `LD.QUESTS` (`data/quests-data.js`) and `LD.DIALOGUES` (`data/dialogue-data.js`).
+- **Add Weapons/Gear**: Add an entry to `LD.ITEMS` in `src/data/items-data.js`.
+- **Add Regions**: Add a region entry to `LD.REGIONS` in `src/data/world-data.js` and link portals.
+- **Add Enemies**: Add stats/behavior to `TEMPLATES` in `src/gameplay/enemies.js` and draw its sprite in `src/rendering/sprites.js`.
+- **Add Quests/Dialogues**: Add entries to `LD.QUESTS` (`src/data/quests-data.js`) and `LD.DIALOGUES` (`src/data/dialogue-data.js`).

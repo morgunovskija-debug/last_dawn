@@ -1,0 +1,12 @@
+# Local dependencies and test output
+node_modules/
+coverage/
+test-results/
+
+# Local configuration and OS files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+__pycache__/

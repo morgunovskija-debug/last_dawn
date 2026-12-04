@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LAST DAWN — 2D Action RPG</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="src/ui/style.css" />
 </head>
 <body>
     <!-- Game Viewport -->
@@ -147,26 +147,26 @@
     </div>
 
     <!-- Data Modules -->
-    <script src="data/items-data.js"></script>
-    <script src="data/world-data.js"></script>
-    <script src="data/quests-data.js"></script>
-    <script src="data/dialogue-data.js"></script>
+    <script src="src/data/items-data.js"></script>
+    <script src="src/data/world-data.js"></script>
+    <script src="src/data/quests-data.js"></script>
+    <script src="src/data/dialogue-data.js"></script>
 
-    <!-- Core Modules -->
-    <script src="sprites.js"></script>
-    <script src="audio.js"></script>
-    <script src="items.js"></script>
-    <script src="inventory.js"></script>
-    <script src="quests.js"></script>
-    <script src="dialogue.js"></script>
-    <script src="combat.js"></script>
-    <script src="player.js"></script>
-    <script src="enemies.js"></script>
-    <script src="bosses.js"></script>
-    <script src="world.js"></script>
-    <script src="save-system.js"></script>
-    <script src="ui.js"></script>
-    <script src="engine.js"></script>
-    <script src="main.js"></script>
+    <!-- Runtime modules: preserve order; bootstrap must load last. -->
+    <script src="src/rendering/sprites.js"></script>
+    <script src="src/platform/audio.js"></script>
+    <script src="src/systems/items.js"></script>
+    <script src="src/systems/inventory.js"></script>
+    <script src="src/systems/quests.js"></script>
+    <script src="src/systems/dialogue.js"></script>
+    <script src="src/gameplay/combat.js"></script>
+    <script src="src/gameplay/player.js"></script>
+    <script src="src/gameplay/enemies.js"></script>
+    <script src="src/gameplay/bosses.js"></script>
+    <script src="src/gameplay/world.js"></script>
+    <script src="src/platform/save-system.js"></script>
+    <script src="src/ui/ui.js"></script>
+    <script src="src/core/engine.js"></script>
+    <script src="src/main.js"></script>
 </body>
 </html>
