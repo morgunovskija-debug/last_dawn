@@ -309,7 +309,7 @@ LD.World = (() => {
         if (landscape) {
             const width = Math.max(w * 1.15, h * landscape.naturalWidth / landscape.naturalHeight);
             const height = width * landscape.naturalHeight / landscape.naturalWidth;
-            const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, state.region.width - cam.w)));
+            const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, (state.region?.width || w) - cam.w)));
             ctx.drawImage(landscape, -(width - w) * progress, -(height - h) * 0.3, width, height);
             ctx.fillStyle = state.currentRegionId === 'hq' ? 'rgba(10,25,44,0.3)' : 'rgba(7,15,22,0.12)';
             ctx.fillRect(0, 0, w, h);

@@ -13,22 +13,25 @@
 
         <!-- Main Menu Overlay -->
         <div id="mainMenu" class="overlay menu-overlay">
-            <div class="menu-backdrop"></div>
+            <div class="menu-backdrop" aria-hidden="true"></div>
+            <div class="menu-embers" aria-hidden="true"></div>
             <div class="menu-panel">
                 <div class="title-emblem">
-                    <div class="sun-orb"></div>
-                    <h1 class="game-title">LAST DAWN</h1>
+                    <p class="menu-eyebrow"><span></span> An action role-playing game</p>
+                    <h1 class="game-title">LAST <span>DAWN</span></h1>
                     <p class="game-subtitle">Echoes of a Dying Star</p>
+                    <div class="menu-divider" aria-hidden="true"><span>✦</span></div>
                 </div>
-                <div class="menu-buttons">
-                    <button id="btnContinue" class="btn btn-primary" disabled>Continue</button>
-                    <button id="btnNewGame" class="btn btn-solar">New Game</button>
-                    <button id="btnLoadGame" class="btn">Load Game</button>
-                    <button id="btnSettings" class="btn">Settings</button>
-                    <button id="btnCredits" class="btn">Credits</button>
-                </div>
-                <p class="menu-hint">Controls: A/D Move · Space Jump · Shift Dodge · J/K/L Attack · Q Resonator · E Interact</p>
+                <nav class="menu-buttons" aria-label="Main menu">
+                    <button id="btnContinue" class="btn btn-primary" disabled><span class="menu-button-mark" aria-hidden="true">◇</span><span>Continue</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
+                    <button id="btnNewGame" class="btn btn-solar"><span class="menu-button-mark" aria-hidden="true">◆</span><span>New Game</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
+                    <button id="btnLoadGame" class="btn"><span class="menu-button-mark" aria-hidden="true">◇</span><span>Load Game</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
+                    <button id="btnSettings" class="btn"><span class="menu-button-mark" aria-hidden="true">◇</span><span>Settings</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
+                    <button id="btnCredits" class="btn"><span class="menu-button-mark" aria-hidden="true">◇</span><span>Credits</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
+                </nav>
+                <p class="menu-hint"><kbd>A / D</kbd> Move <span>·</span> <kbd>Space</kbd> Jump <span>·</span> <kbd>E</kbd> Interact</p>
             </div>
+            <footer class="menu-footer"><span>THE LAST LIGHT IS YOURS TO KEEP.</span><span>LAST DAWN <i aria-hidden="true">/</i> ECHOES OF A DYING STAR</span></footer>
         </div>
 
         <!-- Gameplay HUD -->

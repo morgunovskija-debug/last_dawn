@@ -7,6 +7,7 @@ All image paths are relative to this directory.
 | File | Use |
 | --- | --- |
 | `asterion-dusk.png` | Menu, Forgotten Lands, HQ and City of the Last Light |
+| `main-menu-eclipse.png` | Dedicated cinematic main-menu background; prompt in `main-menu-prompt.txt` |
 | `ashen-desert.png` | Desert background |
 | `underground-kingdom.png` | Cavern background |
 | `solar-forge.png` | Final solar containment zone |
