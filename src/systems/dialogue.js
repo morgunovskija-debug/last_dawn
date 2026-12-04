@@ -8,14 +8,39 @@ LD.Dialogue = (() => {
     const choicesEl = document.getElementById('dlgChoices');
 
     let currentDlg = null;
+    let previousFocus = null;
+
+    overlay.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const buttons = [...choicesEl.querySelectorAll('button:not(:disabled)')];
+        if (!buttons.length) return;
+        const index = buttons.indexOf(document.activeElement);
+        const next = index < 0 ? (event.shiftKey ? buttons.length - 1 : 0)
+            : (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+        event.preventDefault();
+        buttons[next].focus();
+    });
 
     function start(dlgId) {
         const dlg = LD.DIALOGUES[dlgId];
         if (!dlg) return;
+        previousFocus = document.activeElement;
         currentDlg = dlg;
+        overlay.classList.toggle('final-decision', dlgId === 'final_choice');
+        document.getElementById('dlgEyebrow').textContent = dlgId === 'final_choice' ? 'The heart of the sun' : 'A voice in the fading light';
         LD.Engine.setMode('dialogue');
         overlay.classList.remove('hidden');
         showNode(dlg.start);
+    }
+
+    function requirementText(ch) {
+        if (ch.requiresItem && !LD.Inventory.has(ch.requiresItem)) return `Requires ${LD.Items.get(ch.requiresItem)?.name || 'a missing item'}.`;
+        if (ch.requiresFlag && !LD.World.state.flags[ch.requiresFlag]) {
+            return { knows_true_origin: 'Discover the true origin of the Sun.', evacuation_ready: 'Complete Mira’s evacuation preparations.' }[ch.requiresFlag] || 'Continue your journey to unlock this choice.';
+        }
+        if (ch.requiresObjectiveDone && !LD.Quests.isObjectiveDone(...ch.requiresObjectiveDone)) return 'Complete the required quest objective first.';
+        if (ch.requiresSolarStabilize) return 'Requires corruption at 45% or lower, or at least two allied guardians.';
+        return '';
     }
 
     function canSelect(ch) {
@@ -46,7 +71,7 @@ LD.Dialogue = (() => {
 
         speakerEl.textContent = currentDlg.speaker;
         if (currentDlg.relationId) {
-            const tr = LD.World.state.allyTrust[currentDlg.relationId] || 50;
+            const tr = LD.World.state.allyTrust[currentDlg.relationId] ?? 50;
             relationEl.textContent = `Trust: ${tr}/100`;
         } else {
             relationEl.textContent = '';
@@ -55,13 +80,48 @@ LD.Dialogue = (() => {
         textEl.textContent = node.text;
         choicesEl.innerHTML = '';
 
-        for (const ch of node.choices) {
+        for (const [index, ch] of node.choices.entries()) {
             const unlocked = canSelect(ch);
             const btn = document.createElement('button');
             btn.className = 'dlg-choice-btn';
-            btn.textContent = unlocked ? ch.label : `${ch.label} [Requirement Not Met]`;
+            const label = ch.label.match(/^\[([^\]]+)\]\s*(.*)$/);
+            const [category, title] = label && label[1].includes(':') ? label[1].split(/:\s*(.*)/s) : [null, label ? label[1] : ch.label];
+            const number = document.createElement('span');
+            number.className = 'dlg-choice-index';
+            number.textContent = String(index + 1).padStart(2, '0');
+            number.setAttribute('aria-hidden', 'true');
+            const body = document.createElement('span');
+            body.className = 'dlg-choice-body';
+            if (category) {
+                const tag = document.createElement('span');
+                tag.className = 'dlg-choice-tag';
+                tag.textContent = category;
+                body.appendChild(tag);
+            }
+            const heading = document.createElement('span');
+            heading.className = 'dlg-choice-title';
+            heading.textContent = title;
+            body.appendChild(heading);
+            if (label && label[2]) {
+                const detail = document.createElement('span');
+                detail.className = 'dlg-choice-detail';
+                detail.textContent = label[2];
+                body.appendChild(detail);
+            }
+            if (!unlocked) {
+                const requirement = document.createElement('span');
+                requirement.className = 'dlg-choice-requirement';
+                requirement.textContent = `Locked · ${requirementText(ch)}`;
+                body.appendChild(requirement);
+            }
+            const arrow = document.createElement('span');
+            arrow.className = 'dlg-choice-arrow';
+            arrow.textContent = unlocked ? '↗' : '◇';
+            arrow.setAttribute('aria-hidden', 'true');
+            btn.append(number, body, arrow);
             btn.disabled = !unlocked;
             btn.addEventListener('click', () => {
+                if (!canSelect(ch)) return;
                 LD.Audio.playSFX('ui');
                 if (ch.action) applyAction(ch.action);
                 if (ch.next) showNode(ch.next);
@@ -69,6 +129,8 @@ LD.Dialogue = (() => {
             });
             choicesEl.appendChild(btn);
         }
+        choicesEl.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+        overlay.querySelector('.dialogue-content').scrollTop = 0;
     }
 
     function applyAction(act) {
@@ -79,7 +141,7 @@ LD.Dialogue = (() => {
         if (act.setFlag) LD.World.state.flags[act.setFlag] = true;
         if (act.addTrust) {
             const [ally, amt] = act.addTrust;
-            LD.World.state.allyTrust[ally] = Math.max(0, Math.min(100, (LD.World.state.allyTrust[ally] || 50) + amt));
+            LD.World.state.allyTrust[ally] = Math.max(0, Math.min(100, (LD.World.state.allyTrust[ally] ?? 50) + amt));
             LD.UI.toast(`${ally.toUpperCase()} Trust +${amt}`);
         }
         if (act.bossOutcome) {
@@ -95,6 +157,7 @@ LD.Dialogue = (() => {
     function close() {
         currentDlg = null;
         overlay.classList.add('hidden');
+        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
         if (LD.Engine.state.mode === 'dialogue') {
             LD.Engine.setMode('playing');
         }

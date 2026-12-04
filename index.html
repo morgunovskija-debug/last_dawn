@@ -127,14 +127,20 @@
 
         <!-- Dialogue Overlay -->
         <div id="dialogueOverlay" class="dialogue-overlay hidden">
-            <div class="dialogue-box">
+            <section class="dialogue-box" role="dialog" aria-modal="true" aria-labelledby="dlgSpeaker" aria-describedby="dlgText">
+                <aside class="dialogue-visual" aria-hidden="true">
+                    <div class="dialogue-visual-caption"><span>SOLARIS</span><strong>The final choice</strong><i>One decision. A world's fate.</i></div>
+                </aside>
+                <div class="dialogue-content">
                 <div class="dialogue-header">
-                    <span id="dlgSpeaker" class="dlg-speaker">Speaker</span>
+                    <div><p id="dlgEyebrow" class="dlg-eyebrow">Dialogue</p><h2 id="dlgSpeaker" class="dlg-speaker">Speaker</h2></div>
                     <span id="dlgRelation" class="dlg-relation"></span>
                 </div>
                 <p id="dlgText" class="dlg-text"></p>
+                <p class="dlg-choice-heading">Choose your response <span aria-hidden="true">◇</span></p>
                 <div id="dlgChoices" class="dlg-choices"></div>
-            </div>
+                </div>
+            </section>
         </div>
 
         <!-- Modal Panels (Inventory, Character, Map, Quests, HQ, Save/Load, Settings, Pause, Credits, Ending) -->
