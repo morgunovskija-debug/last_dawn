@@ -150,6 +150,7 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 /* Dialogue, mercy, puzzles and cutscenes use the same visual vocabulary. */
 .dialogue-box { max-height: 88vh; }
 .dialogue-content { padding: 18px 24px; }
+.dialogue-overlay { backdrop-filter: none; }
 .dlg-speaker, .dialogue-visual-caption > strong { font: 36px/1 var(--pixel-font); color: #ffe1a2; }
 .dlg-eyebrow, .dlg-choice-heading { font-size: 15px; letter-spacing: 0.1em; color: #91ced9; }
 .dlg-text { font-size: 21px; line-height: 1.4; color: #d8e1e8; }

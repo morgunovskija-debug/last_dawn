@@ -22,7 +22,7 @@ const fs = require('node:fs');
   await page.evaluate(() => {
    LD.Inventory.reset(); LD.World.reset(); LD.Quests.reset(); LD.Player.reset();
    LD.World.loadRegion('solar_lab'); LD.UI.showGameUI();
-   LD.Engine.state.mode='paused';
+   LD.UI.updateHUD(); LD.Engine.state.mode='paused';
   });
   const backgrounds = await page.evaluate(() => {
    const fingerprints = [], canvas = document.createElement('canvas');
@@ -33,7 +33,7 @@ const fs = require('node:fs');
     LD.World.renderBackground(ctx,{x:0,y:0,w:1280,h:720},1280,720);
     fingerprints.push(canvas.toDataURL());
    }
-   LD.World.loadRegion('solar_lab');
+   LD.World.loadRegion('solar_lab'); LD.UI.updateHUD();
    return new Set(fingerprints).size;
   });
   assert.equal(backgrounds,6);
@@ -53,6 +53,11 @@ const fs = require('node:fs');
   await page.evaluate(() => { LD.Engine.state.mode='paused'; });
   await page.screenshot({path:'test-results/pixel-laboratory.png'});
   await page.evaluate(() => LD.Dialogue.start('final_choice'));
+  await page.evaluate(() => new Promise(resolve => {
+   const image = new Image(); image.onload=resolve; image.onerror=resolve;
+   image.src='assets/art/pixel-solaris-decision.png';
+  }));
+  await page.waitForTimeout(450);
   await page.screenshot({path:'test-results/pixel-dialogue.png'});
   assert.ok(await page.locator('#dlgText').innerText());
   await page.evaluate(() => {
@@ -69,6 +74,7 @@ const fs = require('node:fs');
   }
   await page.screenshot({path:'test-results/pixel-mobile.png'});
   await page.evaluate(() => LD.UI.showMainMenu());
+  await page.waitForTimeout(1000);
   await page.screenshot({path:'test-results/pixel-title-mobile.png'});
   assert.ok(await page.locator('#btnNewGame').isVisible());
   assert.deepEqual(errors,[]); assert.deepEqual(failed,[]);
