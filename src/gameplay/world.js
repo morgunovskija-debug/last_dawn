@@ -2,19 +2,25 @@ window.LD = window.LD || {};
 
 LD.World = (() => {
     const state = {
-        currentRegionId: 'forgotten_lands',
+        currentRegionId: 'solar_lab',
         region: null,
-        unlockedRegions: ['hq', 'forgotten_lands'],
+        unlockedRegions: ['solar_lab'],
         flags: {},
         hqLevels: {
             workshop: 0, research: 0, training: 0, medical: 0, reactor: 0, archive: 0, defenses: 0
         },
         allyTrust: { argos: 50, solara: 50, nyx: 50 },
-        corruption: 28,
+        companions: [],
+        kills: 0,
+        spares: 0,
+        puzzlesSolved: 0,
+        dayRemaining: 7,
+        corruption: 25,
         openedChests: [],
         activatedMechanisms: [],
         groundLoot: [],
         stormTimer: 0,
+        companionTick: 0,
         hazardCooldown: 0,
         nearbyInteractable: null
     };
@@ -22,27 +28,47 @@ LD.World = (() => {
     function reset() {
         state.region = null;
         state.stormTimer = 0;
+        state.companionTick = 0;
         state.hazardCooldown = 0;
         state.nearbyInteractable = null;
-        state.currentRegionId = 'forgotten_lands';
-        state.unlockedRegions = ['hq', 'forgotten_lands'];
+        state.currentRegionId = 'solar_lab';
+        state.unlockedRegions = ['solar_lab'];
         state.flags = {};
         state.hqLevels = { workshop: 0, research: 0, training: 0, medical: 0, reactor: 0, archive: 0, defenses: 0 };
         state.allyTrust = { argos: 50, solara: 50, nyx: 50 };
-        state.corruption = 28;
+        state.companions = [];
+        state.kills = 0;
+        state.spares = 0;
+        state.puzzlesSolved = 0;
+        state.dayRemaining = 7;
+        state.corruption = 25;
         state.openedChests = [];
         state.activatedMechanisms = [];
         state.groundLoot = [];
     }
 
+    function recordKill() {
+        state.kills++;
+        recalcCorruption();
+    }
+
+    function recordSpare() {
+        state.spares++;
+        recalcCorruption();
+    }
+
+    function recruitCompanion(id) {
+        if (!state.companions.includes(id)) state.companions.push(id);
+    }
+
     function recalcCorruption() {
-        let base = 30;
-        if (state.flags.argos_outcome === 'kill') base += 12;
+        let base = 26 + state.kills * 4 - state.spares * 3;
+        if (state.flags.argos_outcome === 'kill') base += 10;
         if (state.flags.argos_outcome === 'free') base -= 8;
-        if (state.flags.solara_outcome === 'kill') base += 18;
-        if (state.flags.solara_outcome === 'free') base -= 14;
+        if (state.flags.solara_outcome === 'kill') base += 16;
+        if (state.flags.solara_outcome === 'free') base -= 12;
         if (state.flags.nyx_outcome === 'kill') base += 10;
-        if (state.flags.nyx_outcome === 'free') base -= 6;
+        if (state.flags.nyx_outcome === 'free') base -= 8;
         base -= state.hqLevels.reactor * 7;
         state.corruption = Math.max(5, Math.min(95, base));
     }
@@ -54,6 +80,9 @@ LD.World = (() => {
         state.region = reg;
         if (!state.unlockedRegions.includes(regionId)) {
             state.unlockedRegions.push(regionId);
+        }
+        if (typeof reg.dayNumber === 'number') {
+            state.dayRemaining = Math.min(state.dayRemaining, reg.dayNumber);
         }
 
         LD.Engine.state.projectiles = [];
@@ -68,11 +97,14 @@ LD.World = (() => {
         p.vx = 0;
         p.vy = 0;
 
-        LD.UI.showRegionBanner(reg.name, reg.subtitle);
+        LD.UI.showRegionBanner(reg.name, `${reg.subtitle} · ${state.dayRemaining} Day${state.dayRemaining === 1 ? '' : 's'} Remaining`);
         LD.Audio.playMusic(reg.music || 'explore_forest');
 
-        // Quest region visit hooks
-        if (regionId === 'ashen_desert') {
+        if (regionId === 'aetheris_landing') {
+            LD.Quests.start('q_first_contact', true);
+        } else if (regionId === 'forgotten_lands') {
+            LD.Quests.start('q_awakening', true);
+        } else if (regionId === 'ashen_desert') {
             LD.Quests.start('q_sun_phoenix', true);
             LD.Quests.completeObjective('q_sun_phoenix', 'visit_desert');
         } else if (regionId === 'underground_kingdom') {
@@ -88,13 +120,7 @@ LD.World = (() => {
     }
 
     function dropLoot(x, y, itemId = null, shards = 0) {
-        state.groundLoot.push({
-            x, y,
-            vy: -190,
-            vx: (Math.random() - 0.5) * 90,
-            itemId,
-            shards
-        });
+        state.groundLoot.push({ x, y, vy: -190, vx: (Math.random() - 0.5) * 90, itemId, shards });
     }
 
     function getNearestInteractable() {
@@ -109,7 +135,7 @@ LD.World = (() => {
             const d = Math.hypot(px - it.x, py - it.y);
             if (d < bestDist) {
                 bestDist = d;
-                best = { kind: 'interactable', data: it, label: it.label };
+                best = { kind: 'interactable', data: it, label: `[E] ${it.label}` };
             }
         }
         for (const npc of reg.npcs || []) {
@@ -133,7 +159,7 @@ LD.World = (() => {
             const d = Math.hypot(px - m.x, py - m.y);
             if (d < bestDist) {
                 bestDist = d;
-                best = { kind: 'mechanism', data: m, label: `[E / Q] ${m.label}` };
+                best = { kind: 'mechanism', data: m, label: `[E] ${m.label}` };
             }
         }
         return best;
@@ -158,15 +184,17 @@ LD.World = (() => {
                 LD.Inventory.addShards(ch.shards);
                 LD.Engine.spawnText(ch.x, ch.y - 25, `+${ch.shards} Shards`, '#f5b942');
             }
-            for (const itemId of ch.items || []) {
-                LD.Inventory.add(itemId, 1);
-            }
+            for (const itemId of ch.items || []) LD.Inventory.add(itemId, 1);
             if (ch.isSecret) LD.UI.toast('Secret Cache Discovered!');
             return true;
         }
 
         if (target.kind === 'mechanism') {
-            activateMechanism(target.data);
+            if (target.data.type === 'puzzle_node') {
+                LD.Puzzles.open(target.data);
+            } else {
+                completeMechanismPuzzle(target.data);
+            }
             return true;
         }
 
@@ -178,6 +206,8 @@ LD.World = (() => {
                 LD.Engine.spawnBurst(it.x, it.y, '#54d68c', 18, 160);
                 LD.SaveSystem.autosave();
                 LD.UI.toast('Health, Stamina & Solar restored. Progress autosaved.');
+            } else if (it.type === 'crafting_bench') {
+                LD.UI.openPanel('crafting');
             } else if (it.type === 'hq_terminal') {
                 LD.UI.openPanel('hq');
             } else if (it.type === 'lore') {
@@ -185,20 +215,31 @@ LD.World = (() => {
                 const doc = LD.Items.get(it.docId);
                 LD.UI.toast(`Recovered ${doc.name}`);
                 LD.Quests.onDocumentRead();
+            } else if (it.type === 'lab_finale') {
+                if (!state.flags.lab_fix_1 || !state.flags.lab_fix_2 || !state.flags.lab_fix_3) {
+                    LD.UI.toast('Repair all 3 Lab Systems (left platforms) before booting the Main Terminal!');
+                    return true;
+                }
+                LD.Quests.completeObjective('q_lab_escape', 'use_terminal');
+                LD.Cutscene.playLabCollapseAndSleep(() => {
+                    loadRegion('aetheris_landing');
+                    LD.SaveSystem.autosave();
+                    LD.UI.toast('You woke up on Planet Aetheris! Talk [T] to Pip & Bzz-7 or fight them!');
+                });
             } else if (it.type === 'portal') {
                 if (it.requiresBoss && !state.flags[`${it.requiresBoss}_resolved`]) {
-                    LD.UI.toast(`Defeat or resolve ${it.requiresBoss.toUpperCase()} first!`);
+                    LD.UI.toast(`Resolve ${it.requiresBoss.toUpperCase()} first (Spare or Defeat)!`);
                     return true;
                 }
                 if (it.requiresFlag && !state.flags[it.requiresFlag]) {
-                    LD.UI.toast('This path is sealed.');
+                    LD.UI.toast('Solve the gate puzzle nearby first!');
                     return true;
                 }
                 LD.Audio.playSFX('solar');
                 loadRegion(it.targetRegion, it.targetX);
             } else if (it.type === 'final_console') {
                 if (it.requiresBoss && !state.flags[`${it.requiresBoss}_resolved`]) {
-                    LD.UI.toast('Defeat the Solaris Containment Vessel first!');
+                    LD.UI.toast('Resolve the Solaris Containment Vessel first!');
                     return true;
                 }
                 LD.Dialogue.start('final_choice');
@@ -208,26 +249,34 @@ LD.World = (() => {
         return false;
     }
 
-    function activateMechanism(m) {
+    function completeMechanismPuzzle(m) {
         if (state.activatedMechanisms.includes(m.id)) return;
         state.activatedMechanisms.push(m.id);
+        state.puzzlesSolved++;
         if (m.flag) state.flags[m.flag] = true;
         if (m.rewardItem) LD.Inventory.add(m.rewardItem, 1);
+        if (m.rewardShards) LD.Inventory.addShards(m.rewardShards);
         if (m.rewardAbility) LD.Player.unlockAbility(m.rewardAbility);
+
+        LD.Player.gainXP(55);
+        LD.Audio.playSFX('levelup');
+        LD.Engine.spawnBurst(m.x, m.y, '#48c9e8', 22, 200);
+
+        if (m.id === 'lab_circuit_1') LD.Quests.completeObjective('q_lab_escape', 'fix_circuit');
+        if (m.id === 'lab_freq_2') LD.Quests.completeObjective('q_lab_escape', 'fix_freq');
+        if (m.id === 'lab_seq_3') LD.Quests.completeObjective('q_lab_escape', 'fix_seq');
+        if (m.id === 'aeth_balance_1') LD.Quests.completeObjective('q_first_contact', 'open_gate');
         if (m.rewardItem === 'sun_cipher') {
             LD.Quests.start('q_nyx_truth', true);
             LD.Quests.completeObjective('q_nyx_truth', 'find_cipher');
         }
-        LD.Audio.playSFX('levelup');
-        LD.Engine.spawnBurst(m.x, m.y, '#48c9e8', 20, 200);
-        LD.UI.toast(`Mechanism Activated: ${m.label}`);
+        LD.UI.toast(`Puzzle Solved: ${m.puzzleTitle || m.label}! (+55 XP)`);
     }
 
     function update(dt) {
         const reg = state.region;
         if (!reg) return;
 
-        // Ambient solar ash / ember particles based on corruption
         state.stormTimer += dt;
         const spawnChance = 0.08 + (state.corruption / 100) * 0.25;
         if (Math.random() < spawnChance) {
@@ -236,6 +285,20 @@ LD.World = (() => {
             const py = cam.y + Math.random() * cam.h * 0.6;
             const col = state.corruption > 55 ? '#ff5454' : reg.palette.accent;
             LD.Engine.spawnParticle(px, py, -22 - state.corruption * 0.3, 24, col, 3, 1.4, 0);
+        }
+
+        // Companion passive buffs (Pip heals +1 HP, Bzz-7 restores +2 Solar every 4s)
+        if (state.companions.length > 0 && !LD.Player.dead) {
+            state.companionTick += dt;
+            if (state.companionTick >= 4.0) {
+                state.companionTick = 0;
+                if (state.companions.includes('pip') && LD.Player.hp < LD.Player.maxHp) {
+                    LD.Player.hp = Math.min(LD.Player.maxHp, LD.Player.hp + 2);
+                }
+                if (state.companions.includes('bzz7')) {
+                    LD.Player.gainSolar(3);
+                }
+            }
         }
 
         // Boss trigger check
@@ -285,15 +348,15 @@ LD.World = (() => {
 
     function renderMenuSky(ctx, w, h) {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, '#131626');
-        g.addColorStop(1, '#3b212a');
+        g.addColorStop(0, '#0f172a');
+        g.addColorStop(1, '#3b1c2d');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        ctx.fillStyle = 'rgba(245, 185, 66, 0.25)';
-        ctx.beginPath();
-        ctx.arc(w * 0.5, h * 0.35, 120, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(w * 0.5 - 48, h * 0.25 - 48, 96, 96);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(w * 0.5 - 32, h * 0.25 - 32, 64, 64);
     }
 
     function renderBackground(ctx, cam, w, h) {
@@ -304,57 +367,55 @@ LD.World = (() => {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        const background = { ashen_desert: 'desert', underground_kingdom: 'cavern', heart_of_sun: 'core' }[state.currentRegionId] || 'landscape';
-        const landscape = LD.Art.images[background];
-        if (landscape) {
-            const width = Math.max(w * 1.15, h * landscape.naturalWidth / landscape.naturalHeight);
-            const height = width * landscape.naturalHeight / landscape.naturalWidth;
-            const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, (state.region?.width || w) - cam.w)));
-            ctx.drawImage(landscape, -(width - w) * progress, -(height - h) * 0.3, width, height);
-            ctx.fillStyle = state.currentRegionId === 'hq' ? 'rgba(10,25,44,0.3)' : 'rgba(7,15,22,0.12)';
-            ctx.fillRect(0, 0, w, h);
-            if (state.corruption > 35) {
-                ctx.fillStyle = `rgba(160,25,40,${(state.corruption - 35) / 220})`;
-                ctx.fillRect(0, 0, w, h);
+        if (!LD.Sprites.isPixelMode()) {
+            const background = { ashen_desert: 'desert', underground_kingdom: 'cavern', heart_of_sun: 'core' }[state.currentRegionId] || 'landscape';
+            const landscape = LD.Art.images[background];
+            if (landscape) {
+                const width = Math.max(w * 1.15, h * landscape.naturalWidth / landscape.naturalHeight);
+                const height = width * landscape.naturalHeight / landscape.naturalWidth;
+                const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, (state.region?.width || w) - cam.w)));
+                ctx.drawImage(landscape, -(width - w) * progress, -(height - h) * 0.3, width, height);
+                return;
             }
-            return;
         }
 
-        // Solar corruption crimson veil
-        if (state.corruption > 35) {
-            ctx.fillStyle = `rgba(180, 30, 45, ${((state.corruption - 35) / 100) * 0.32})`;
-            ctx.fillRect(0, 0, w, h);
+        // Crisp Undertale-inspired pixel starfield & glowing sun/planets
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        for (let i = 0; i < 42; i++) {
+            const sx = ((i * 97 - cam.x * 0.05) % w + w) % w;
+            const sy = (i * 53) % (h * 0.62);
+            ctx.fillRect(Math.floor(sx), Math.floor(sy), i % 3 === 0 ? 4 : 2, i % 3 === 0 ? 4 : 2);
         }
 
-        // Dying Sun Orb in background
-        const sunX = w * 0.74 - cam.x * 0.04;
-        const sunY = h * 0.24;
-        ctx.fillStyle = 'rgba(245, 185, 66, 0.16)';
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, 92, 0, Math.PI * 2);
-        ctx.fill();
+        // Pixelated Sun / Moon Orb
+        const sunX = Math.floor(w * 0.76 - cam.x * 0.03);
+        const sunY = Math.floor(h * 0.22);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+        ctx.fillRect(sunX - 52, sunY - 52, 104, 104);
         ctx.fillStyle = pal.sun;
-        ctx.beginPath();
-        ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(sunX - 36, sunY - 36, 72, 72);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(sunX - 20, sunY - 20, 40, 40);
 
-        // Parallax layer 1: Distant mountains/spires
-        ctx.fillStyle = 'rgba(14, 16, 28, 0.45)';
+        // Parallax Pixel Mountains
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
         const p1 = -(cam.x * 0.15) % 320;
         for (let x = p1 - 320; x < w + 320; x += 160) {
-            ctx.beginPath();
-            ctx.moveTo(x, h);
-            ctx.lineTo(x + 80, h * 0.48);
-            ctx.lineTo(x + 160, h);
-            ctx.fill();
+            ctx.fillRect(Math.floor(x + 20), Math.floor(h * 0.56), 120, Math.floor(h * 0.44));
+            ctx.fillRect(Math.floor(x + 48), Math.floor(h * 0.48), 64, 60);
         }
 
-        // Parallax layer 2: Midground silhouettes
-        ctx.fillStyle = 'rgba(10, 12, 22, 0.55)';
-        const p2 = -(cam.x * 0.35) % 240;
+        // Parallax Midground Ruins / Crystals / Lab Columns
+        ctx.fillStyle = state.currentRegionId === 'underground_kingdom' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(9, 14, 26, 0.5)';
+        const p2 = -(cam.x * 0.32) % 240;
         for (let x = p2 - 240; x < w + 240; x += 120) {
-            ctx.fillRect(x + 20, h * 0.58, 18, h * 0.42);
-            ctx.fillRect(x + 12, h * 0.56, 34, 10);
+            ctx.fillRect(Math.floor(x + 24), Math.floor(h * 0.62), 20, Math.floor(h * 0.38));
+            ctx.fillRect(Math.floor(x + 14), Math.floor(h * 0.58), 40, 12);
+        }
+
+        if (state.corruption > 35) {
+            ctx.fillStyle = `rgba(190, 24, 54, ${((state.corruption - 35) / 100) * 0.26})`;
+            ctx.fillRect(0, 0, w, h);
         }
     }
 
@@ -365,70 +426,46 @@ LD.World = (() => {
 
         function glow(x, y, color, radius) {
             ctx.save();
-            ctx.globalAlpha = 0.12 + Math.sin(time * 3 + x) * 0.035;
+            ctx.globalAlpha = 0.16 + Math.sin(time * 3 + x) * 0.04;
             ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.ellipse(x, y, radius, radius * 0.7, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillRect(Math.round(x - radius), Math.round(y - radius * 0.6), radius * 2, radius * 1.2);
             ctx.restore();
         }
 
-        // Platforms & Ground
+        // Platforms & Colorful Pixel Tile Courses
         for (const pl of reg.platforms) {
             if (pl.x + pl.w < cam.x - 40 || pl.x > cam.x + cam.w + 40) continue;
             ctx.fillStyle = reg.palette.ground;
             ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
             ctx.fillStyle = reg.palette.trim;
-            ctx.fillRect(pl.x, pl.y, pl.w, 6);
-            // Pixel brick/stone texture notches
-            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(pl.x, pl.y, pl.w, 8);
+            ctx.fillStyle = 'rgba(0,0,0,0.28)';
             for (let tx = pl.x; tx < pl.x + pl.w; tx += 32) {
-                ctx.fillRect(tx, pl.y + 8, 2, Math.min(10, pl.h - 8));
+                ctx.fillRect(tx, pl.y + 8, 4, Math.min(14, pl.h - 8));
             }
-            // Deterministic stone courses keep the foreground readable against the painted scenery.
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(pl.x, pl.y, pl.w, pl.h);
-            ctx.clip();
-            ctx.strokeStyle = 'rgba(6,12,18,0.3)';
-            ctx.lineWidth = 1;
-            const left = Math.max(pl.x, Math.floor(cam.x / 56) * 56 - 56);
-            const right = Math.min(pl.x + pl.w, cam.x + cam.w + 56);
-            for (let row = 0; row < Math.min(pl.h, cam.h) / 24; row++) {
-                const y = pl.y + 12 + row * 24;
-                ctx.beginPath();
-                ctx.moveTo(left, y);
-                ctx.lineTo(right, y);
-                for (let x = left - (row % 2) * 28; x < right; x += 56) {
-                    ctx.moveTo(x, y);
-                    ctx.lineTo(x, y + 24);
-                }
-                ctx.stroke();
-            }
-            ctx.fillStyle = 'rgba(170,195,160,0.23)';
-            for (let x = left; x < right; x += 13) {
-                const height = 2 + Math.abs(Math.sin(x * 7.1)) * 4;
-                ctx.fillRect(x, pl.y, 5, height);
-            }
-            const shade = ctx.createLinearGradient(0, pl.y + 6, 0, pl.y + Math.min(180, pl.h));
-            shade.addColorStop(0, 'rgba(4,9,15,0)');
-            shade.addColorStop(1, 'rgba(4,9,15,0.72)');
-            ctx.fillStyle = shade;
-            ctx.fillRect(pl.x, pl.y + 6, pl.w, pl.h);
-            ctx.restore();
         }
 
-        // HQ Stations visual structures
+        // Lab decorations
+        if (reg.id === 'solar_lab') {
+            for (let lx = 260; lx < 1650; lx += 320) {
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(lx, 380, 44, 120);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(lx + 8, 396, 28, 70);
+            }
+        }
+
+        // HQ Stations
         if (reg.id === 'hq') {
             for (const st of LD.HQ_STATIONS) {
                 const lvl = state.hqLevels[st.id] || 0;
-                ctx.fillStyle = lvl > 0 ? '#2b3a55' : '#1b2030';
+                ctx.fillStyle = lvl > 0 ? '#1e3a5f' : '#1b2030';
                 ctx.fillRect(st.x - 36, st.y - 34, 72, 86);
-                ctx.strokeStyle = lvl > 0 ? '#f5b942' : '#4a5370';
+                ctx.strokeStyle = lvl > 0 ? '#facc15' : '#4a5370';
                 ctx.lineWidth = 2;
                 ctx.strokeRect(st.x - 36, st.y - 34, 72, 86);
-                ctx.fillStyle = lvl > 0 ? '#f5b942' : '#8e97b3';
-                ctx.font = 'bold 11px sans-serif';
+                ctx.fillStyle = lvl > 0 ? '#facc15' : '#8e97b3';
+                ctx.font = 'bold 11px monospace';
                 ctx.textAlign = 'center';
                 ctx.fillText(`${st.name} (Lv ${lvl})`, st.x, st.y - 42);
                 ctx.textAlign = 'left';
@@ -437,84 +474,69 @@ LD.World = (() => {
 
         // Hazards
         for (const hz of reg.hazards || []) {
-            ctx.fillStyle = hz.type === 'thorns' ? '#7d2038' : (hz.type === 'void' ? '#572ca3' : '#e84a27');
+            ctx.fillStyle = hz.type === 'thorns' ? '#be123c' : (hz.type === 'void' ? '#7e22ce' : '#ea580c');
             ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
-            ctx.fillStyle = '#fff3b0';
-            for (let sx = hz.x + 6; sx < hz.x + hz.w; sx += 16) {
-                ctx.fillRect(sx, hz.y - 4, 4, 4);
-            }
+            ctx.fillStyle = '#fef08a';
+            for (let sx = hz.x + 6; sx < hz.x + hz.w; sx += 16) ctx.fillRect(sx, hz.y - 4, 4, 4);
         }
 
-        // Mechanisms
+        // Puzzle Mechanisms
         for (const m of reg.mechanisms || []) {
             const done = state.activatedMechanisms.includes(m.id);
-            glow(m.x, m.y, done ? '#48c9e8' : '#f5b942', 38);
-            if (LD.Art.drawProp(ctx, 'pillar', m.x, m.y + 40, 70, 105)) continue;
-            ctx.fillStyle = done ? '#48c9e8' : '#58627a';
-            ctx.fillRect(m.x - 12, m.y - 24, 24, 60);
-            ctx.fillStyle = done ? '#fff' : '#f5b942';
-            ctx.fillRect(m.x - 5, m.y - 16, 10, 10);
+            glow(m.x, m.y, done ? '#4ade80' : '#38bdf8', 32);
+            ctx.fillStyle = done ? '#14532d' : '#1e293b';
+            ctx.fillRect(m.x - 16, m.y - 26, 32, 60);
+            ctx.strokeStyle = done ? '#4ade80' : '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(m.x - 16, m.y - 26, 32, 60);
+            ctx.fillStyle = done ? '#4ade80' : '#facc15';
+            ctx.fillRect(m.x - 6, m.y - 14, 12, 12);
         }
 
         // Chests
         for (const ch of reg.chests || []) {
             const opened = state.openedChests.includes(ch.id);
-            if (!opened) glow(ch.x, ch.y + 6, ch.isSecret ? '#a76df2' : '#f5b942', 30);
-            if (LD.Art.drawProp(ctx, opened ? 'open' : 'closed', ch.x, ch.y + 28, 66, 74)) continue;
-            ctx.fillStyle = opened ? '#3e3a32' : (ch.isSecret ? '#7e4cc7' : '#8c5a2b');
+            if (!opened) glow(ch.x, ch.y + 6, ch.isSecret ? '#c084fc' : '#facc15', 24);
+            ctx.fillStyle = opened ? '#334155' : (ch.isSecret ? '#7e22ce' : '#92400e');
             ctx.fillRect(ch.x - 16, ch.y, 32, 22);
-            ctx.fillStyle = opened ? '#666' : '#f5b942';
-            ctx.fillRect(ch.x - 16, ch.y, 32, 4);
-            ctx.fillRect(ch.x - 3, ch.y + 6, 6, 6);
+            ctx.fillStyle = opened ? '#64748b' : '#facc15';
+            ctx.fillRect(ch.x - 16, ch.y, 32, 5);
+            ctx.fillRect(ch.x - 3, ch.y + 7, 6, 6);
         }
 
         // Interactables
         for (const it of reg.interactables || []) {
             if (it.type === 'portal') {
-                glow(it.x, it.y, '#48c9e8', 54);
-                ctx.save();
-                ctx.translate(it.x, it.y);
-                ctx.strokeStyle = '#8ff6ff';
-                ctx.lineWidth = 2;
-                for (let i = 0; i < 7; i++) {
-                    const angle = time * 1.8 + i * Math.PI * 2 / 7;
-                    const x = Math.cos(angle) * 25;
-                    const y = Math.sin(angle) * 43;
-                    ctx.fillStyle = '#c7fbff';
-                    ctx.fillRect(x - 1, y - 1, 3, 3);
-                }
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 23 + Math.sin(time * 3) * 2, 43, 0, time, time + Math.PI * 1.5);
-                ctx.stroke();
-                ctx.restore();
-                ctx.fillStyle = 'rgba(72, 201, 232, 0.28)';
-                ctx.beginPath();
-                ctx.ellipse(it.x, it.y, 20, 40, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#48c9e8';
-                ctx.lineWidth = 2;
-                ctx.stroke();
+                glow(it.x, it.y, '#38bdf8', 42);
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.fillRect(it.x - 18, it.y - 38, 36, 76);
+                ctx.strokeStyle = '#7dd3fc';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(it.x - 18, it.y - 38, 36, 76);
             } else if (it.type === 'shrine') {
-                glow(it.x, it.y, '#54d68c', 46);
-                if (LD.Art.drawProp(ctx, 'shrine', it.x, it.y + 55, 86, 110)) continue;
-                ctx.fillStyle = '#44c788';
-                ctx.fillRect(it.x - 8, it.y - 14, 16, 42);
-                ctx.fillStyle = '#fff3b0';
-                ctx.fillRect(it.x - 4, it.y - 24, 8, 8);
+                glow(it.x, it.y, '#4ade80', 34);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(it.x - 10, it.y - 16, 20, 44);
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(it.x - 4, it.y - 28, 8, 8);
+            } else if (it.type === 'crafting_bench') {
+                glow(it.x, it.y, '#facc15', 30);
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(it.x - 20, it.y + 6, 40, 22);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(it.x - 14, it.y - 6, 28, 12);
             } else if (it.type === 'lore') {
-                glow(it.x, it.y, '#5aa9ff', 30);
-                if (LD.Art.drawProp(ctx, 'lore', it.x, it.y + 30, 55, 65)) continue;
-                ctx.fillStyle = '#5aa9ff';
+                glow(it.x, it.y, '#60a5fa', 26);
+                ctx.fillStyle = '#3b82f6';
                 ctx.fillRect(it.x - 10, it.y - 10, 20, 28);
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(it.x - 6, it.y - 4, 12, 3);
             } else {
-                glow(it.x, it.y, '#f5b942', 42);
-                if (LD.Art.drawProp(ctx, 'terminal', it.x, it.y + 56, 90, 100)) continue;
-                ctx.fillStyle = '#f5b942';
-                ctx.fillRect(it.x - 14, it.y - 18, 28, 44);
-                ctx.fillStyle = '#111';
-                ctx.fillRect(it.x - 9, it.y - 12, 18, 12);
+                glow(it.x, it.y, '#facc15', 38);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(it.x - 16, it.y - 20, 32, 48);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(it.x - 10, it.y - 14, 20, 14);
             }
         }
 
@@ -522,30 +544,31 @@ LD.World = (() => {
         for (const npc of reg.npcs || []) {
             if (npc.requiresFlag && !state.flags[npc.requiresFlag]) continue;
             const spr = LD.Sprites.getNpcSprite(npc.sprite);
-            ctx.save();
-            ctx.translate(npc.x, npc.y + 64);
-            ctx.scale(1, 1 + Math.sin(time * 2 + npc.x) * 0.015);
-            ctx.drawImage(spr, -spr.width / 2, -spr.height);
-            ctx.restore();
-            ctx.fillStyle = '#f5b942';
-            ctx.font = 'bold 12px sans-serif';
+            ctx.drawImage(spr, Math.round(npc.x - spr.width / 2), Math.round(npc.y + 64 - spr.height));
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 12px monospace';
             ctx.textAlign = 'center';
             ctx.fillText(npc.name, npc.x, npc.y - spr.height + 56);
             ctx.textAlign = 'left';
         }
 
+        // Companions following player!
+        const p = LD.Player;
+        state.companions.forEach((cid, idx) => {
+            const offset = (idx + 1) * 44 * -p.facing;
+            const cx = Math.round(p.x + p.w / 2 + offset);
+            const cy = Math.round(p.y + p.h + Math.sin(time * 5 + idx) * 4);
+            const spr = LD.Sprites.getEnemySprite(cid === 'pip' ? 'pip_slime' : 'stray_drone', Math.floor(time * 4) % 2);
+            ctx.drawImage(spr, cx - 18, cy - 36, 36, 36);
+        });
+
         // Ground Loot
         for (const l of state.groundLoot) {
             const bob = Math.sin(time * 4 + l.x) * 3;
-            glow(l.x, l.y, l.itemId ? '#5aa9ff' : '#f5b942', 16);
-            ctx.save();
-            ctx.translate(l.x, l.y + bob);
-            ctx.rotate(time * 1.5);
-            ctx.fillStyle = l.itemId ? '#5aa9ff' : '#f5b942';
-            ctx.fillRect(-5, -5, 10, 10);
+            ctx.fillStyle = l.itemId ? '#60a5fa' : '#facc15';
+            ctx.fillRect(Math.round(l.x - 6), Math.round(l.y - 6 + bob), 12, 12);
             ctx.fillStyle = '#fff';
-            ctx.fillRect(-2, -2, 4, 4);
-            ctx.restore();
+            ctx.fillRect(Math.round(l.x - 2), Math.round(l.y - 2 + bob), 4, 4);
         }
     }
 
@@ -553,11 +576,14 @@ LD.World = (() => {
         state,
         get region() { return state.region; },
         reset,
+        recordKill,
+        recordSpare,
+        recruitCompanion,
         recalcCorruption,
         loadRegion,
         dropLoot,
         interact,
-        activateMechanism,
+        completeMechanismPuzzle,
         update,
         renderMenuSky,
         renderBackground,

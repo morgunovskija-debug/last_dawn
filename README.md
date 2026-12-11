@@ -28,7 +28,8 @@ Then visit `http://localhost:8000`.
 | `F` | Block & Timed Parry |
 | `Q` | Cast Solar Resonator Ability |
 | `1` – `6` | Select Solar Resonator Ability |
-| `E` | Interact (NPCs, Chests, Waystones, Portals, Mechanisms, HQ Terminal) |
+| `E` | Interact (NPCs, Puzzles, Crafting Bench, Chests, Waystones, Portals) |
+| `T` | Talk / ACT / Spare Enemies & Bosses (Pacifist & Boss Mercy!) |
 | `H` | Use Quick Healing Potion |
 | `R` | Cycle Equipped Weapon |
 | `I` | Inventory |
@@ -44,8 +45,8 @@ index.html             # Browser entry point and ordered script loading
 src/
   main.js              # Application startup and main menu actions
   core/                # Game loop, input, camera and transient effects
-  gameplay/            # Player, enemies, bosses, combat and world simulation
-  systems/             # Items, inventory, quests and dialogue
+  gameplay/            # Player, enemies, bosses (Talk/Mercy & combat), world simulation
+  systems/             # Items, inventory, crafting, puzzles, cutscenes, quests, dialogue
   data/                # Item, region, quest and dialogue definitions
   platform/            # Web Audio and localStorage persistence
   rendering/           # Procedural sprites and item icons

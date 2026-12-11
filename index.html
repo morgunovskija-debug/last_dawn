@@ -54,8 +54,10 @@
                     <div class="corruption-heading"><span class="instability-sigil" aria-hidden="true">◈</span><span class="widget-label">Solar instability</span><span id="hudCorrText">15%</span></div>
                     <div class="stat-bar corr-bar"><div id="hudCorrFill" class="bar-fill"></div></div>
                 </section>
-                <div class="shards-widget"><canvas id="hudShardIcon" width="48" height="48" aria-hidden="true"></canvas><span id="hudShards">0</span><span>Shards</span></div>
+                <div class="shards-widget"><canvas id="hudShardIcon" width="48" height="48" aria-hidden="true"></canvas><span id="hudShards">0</span><span>Shards</span> · <span id="hudDays" style="color:#38bdf8">7 Days Left</span></div>
                 <nav class="hud-quick-buttons" aria-label="Game panels">
+                    <button class="hud-btn" id="btnHudTalk" title="Talk / ACT / Spare (T)"><kbd>T</kbd><span>Talk</span></button>
+                    <button class="hud-btn" data-panel="crafting" title="Crafting Bench"><kbd>★</kbd><span>Craft</span></button>
                     <button class="hud-btn" data-panel="inventory" title="Inventory (I)" aria-label="Inventory"><kbd>I</kbd><span>Bag</span></button>
                     <button class="hud-btn" data-panel="character" title="Character & Equipment (C)" aria-label="Character and equipment"><kbd>C</kbd><span>Gear</span></button>
                     <button class="hud-btn" data-panel="map" title="World Map (M)" aria-label="World map"><kbd>M</kbd><span>Map</span></button>
@@ -140,7 +142,10 @@
     <script src="src/rendering/sprites.js"></script>
     <script src="src/platform/audio.js"></script>
     <script src="src/systems/items.js"></script>
+    <script src="src/systems/crafting.js"></script>
     <script src="src/systems/inventory.js"></script>
+    <script src="src/systems/puzzles.js"></script>
+    <script src="src/systems/cutscene.js"></script>
     <script src="src/systems/quests.js"></script>
     <script src="src/systems/dialogue.js"></script>
     <script src="src/gameplay/combat.js"></script>

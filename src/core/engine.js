@@ -29,6 +29,7 @@ LD.Engine = (() => {
         special: 'KeyL',
         resonator: 'KeyQ',
         interact: 'KeyE',
+        talk: 'KeyT',
         block: 'KeyF',
         heal: 'KeyH',
         switchWeapon: 'KeyR',
@@ -213,7 +214,7 @@ LD.Engine = (() => {
                     }
                 }
                 for (const en of LD.Enemies.list) {
-                    if (en.dead) continue;
+                    if (en.dead || en.spared) continue;
                     if (rectOverlap(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, en.x, en.y, en.w, en.h)) {
                         LD.Combat.damageEnemy(en, pr.dmg, pr.vx >= 0 ? 1 : -1, pr.isCrit, pr.burn);
                         if (!pr.pierce) hit = true;

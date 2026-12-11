@@ -12,6 +12,7 @@ LD.UI = (() => {
     const bossHud = document.getElementById('bossHud');
 
     let activePanel = null;
+    let customOnClose = null;
     let lastWeaponRendered = null;
     let lastAbilityRendered = null;
     let hudArtReady = false;
@@ -74,6 +75,8 @@ LD.UI = (() => {
         document.getElementById('hudCorrFill').style.width = `${w.corruption}%`;
         document.getElementById('hudCorrText').textContent = `${w.corruption}%`;
         document.getElementById('hudShards').textContent = LD.Inventory.shards;
+        const daysEl = document.getElementById('hudDays');
+        if (daysEl) daysEl.textContent = `${w.dayRemaining}d Left · ★${w.spares} ✕${w.kills}`;
 
         const wItem = LD.Combat.getWeaponItem();
         const artReady = !!LD.Art.images.hud;
@@ -150,6 +153,8 @@ LD.UI = (() => {
     }
 
     function closeModal() {
+        const cb = customOnClose;
+        customOnClose = null;
         activePanel = null;
         modalBackdrop.classList.add('hidden');
         if (!mainMenu.classList.contains('hidden')) {
@@ -157,10 +162,22 @@ LD.UI = (() => {
         } else if (LD.Engine.state.mode === 'modal' || LD.Engine.state.mode === 'paused') {
             LD.Engine.setMode('playing');
         }
+        if (cb) cb();
+    }
+
+    function openCustomModal(title, renderFn, onCloseFn = null) {
+        activePanel = 'custom';
+        customOnClose = onCloseFn;
+        LD.Engine.setMode('modal');
+        modalBackdrop.classList.remove('hidden');
+        modalTabs.innerHTML = `<span style="font-weight:700;color:#f5b942">${title}</span>`;
+        modalBody.innerHTML = '';
+        renderFn(modalBody);
     }
 
     const GAME_TABS = [
         { id: 'inventory', label: 'Inventory' },
+        { id: 'crafting',  label: 'Crafting' },
         { id: 'character', label: 'Character & Skills' },
         { id: 'map',       label: 'World Map' },
         { id: 'quests',    label: 'Quests & Lore' },
@@ -195,6 +212,7 @@ LD.UI = (() => {
     function renderPanelBody(panel) {
         modalBody.innerHTML = '';
         if (panel === 'inventory') renderInventory();
+        else if (panel === 'crafting') renderCrafting();
         else if (panel === 'character') renderCharacter();
         else if (panel === 'map') renderMap();
         else if (panel === 'quests') renderQuests();
@@ -248,8 +266,9 @@ LD.UI = (() => {
                     </div>
                 </div>
                 <div style="display:flex;gap:6px;">
-                    ${tmpl.type === 'equipment' ? `<button class="btn btn-small btn-primary" data-act="equip">Equip</button>` : ''}
+                    ${(tmpl.type === 'equipment' || tmpl.type === 'artifact') ? `<button class="btn btn-small btn-primary" data-act="equip">Equip</button>` : ''}
                     ${tmpl.type === 'consumable' ? `<button class="btn btn-small btn-primary" data-act="use">Use</button>` : ''}
+                    ${tmpl.type === 'lootbox' ? `<button class="btn btn-small btn-solar" data-act="use">Open Box</button>` : ''}
                     ${tmpl.type !== 'quest' ? `<button class="btn btn-small btn-danger" data-act="dismantle">Dismantle (+${LD.Items.getDismantleValue(tmpl)})</button>` : ''}
                 </div>`;
 
@@ -264,6 +283,44 @@ LD.UI = (() => {
             const disBtn = row.querySelector('[data-act="dismantle"]');
             if (disBtn) disBtn.onclick = () => { inv.dismantle(idx); renderInventory(); };
         });
+    }
+
+    function renderCrafting() {
+        const inv = LD.Inventory;
+        const head = document.createElement('div');
+        head.style.marginBottom = '12px';
+        head.innerHTML = `<b>Crafting Bench & Artifact Forge</b> · Solar Shards: <span style="color:#f5b942">${inv.shards}</span>`;
+        modalBody.appendChild(head);
+
+        for (const rec of LD.RECIPES) {
+            const out = LD.Items.get(rec.output);
+            if (!out) continue;
+            const ok = LD.Crafting.canCraft(rec);
+            const matStr = Object.entries(rec.mats || {}).map(([mid, q]) => {
+                const m = LD.Items.get(mid);
+                const have = inv.count(mid);
+                return `<span style="color:${have >= q ? '#4ade80' : '#fb7185'}">${m ? m.name : mid} (${have}/${q})</span>`;
+            }).join(' · ');
+
+            const row = document.createElement('div');
+            row.className = 'item-row';
+            row.innerHTML = `
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <canvas width="32" height="32" class="craft-icon-cv"></canvas>
+                    <div>
+                        <div class="rarity-${out.rarity}" style="font-weight:700">${out.name}${rec.qty > 1 ? ' x' + rec.qty : ''} <span class="small-note">(${out.type})</span></div>
+                        <div class="small-note">${LD.Items.formatStats(out)}</div>
+                        <div class="small-note">Cost: <span style="color:${inv.shards >= rec.shards ? '#facc15' : '#fb7185'}">${rec.shards} Shards</span>${matStr ? ' · ' + matStr : ''}</div>
+                    </div>
+                </div>
+                <button class="btn btn-small btn-solar" ${ok ? '' : 'disabled'}>Craft</button>`;
+            modalBody.appendChild(row);
+            const cv = row.querySelector('.craft-icon-cv').getContext('2d');
+            LD.Sprites.drawItemIcon(cv, out, 32);
+            row.querySelector('button').onclick = () => {
+                if (LD.Crafting.craft(rec.id)) renderCrafting();
+            };
+        }
     }
 
     function renderCharacter() {
@@ -388,9 +445,13 @@ LD.UI = (() => {
 
         const loreCol = document.createElement('div');
         loreCol.className = 'card';
-        loreCol.innerHTML = `<h3>Recovered Documents & Boss Fate</h3>`;
+        loreCol.innerHTML = `<h3>Journey Stats & Boss Fate</h3>`;
         const flags = LD.World.state.flags;
+        const w = LD.World.state;
         loreCol.innerHTML += `
+            <div class="stat-line"><span>Spared / Killed</span><span><b style="color:#4ade80">${w.spares} Spared</b> · <b style="color:#fb7185">${w.kills} Killed</b></span></div>
+            <div class="stat-line"><span>Puzzles Solved</span><span>${w.puzzlesSolved}</span></div>
+            <div class="stat-line"><span>Companions</span><span>${w.companions.length ? w.companions.join(', ') : 'None yet'}</span></div>
             <div class="stat-line"><span>Argos</span><span>${flags.argos_outcome || 'Unresolved'}</span></div>
             <div class="stat-line"><span>Solara</span><span>${flags.solara_outcome || 'Unresolved'}</span></div>
             <div class="stat-line"><span>Nyx</span><span>${flags.nyx_outcome || 'Unresolved'}</span></div>
@@ -523,11 +584,16 @@ LD.UI = (() => {
                 <span>Mute All Audio</span>
                 <input id="chkMute" type="checkbox" ${s.muted ? 'checked' : ''} />
             </div>
+            <div class="setting-row">
+                <span>Undertale-Style Pixel Art Mode</span>
+                <input id="chkPixelMode" type="checkbox" ${LD.Sprites.isPixelMode() ? 'checked' : ''} />
+            </div>
             <h4 style="margin-top:16px">Key Controls</h4>
             <div class="stat-line"><span>Move Left / Right</span><span>A / D (or Arrow Keys)</span></div>
             <div class="stat-line"><span>Jump / Variable Jump</span><span>SPACE</span></div>
             <div class="stat-line"><span>Dodge (Invulnerability)</span><span>SHIFT</span></div>
             <div class="stat-line"><span>Light / Heavy / Special Attack</span><span>J / K / L</span></div>
+            <div class="stat-line"><span>Talk / ACT / Spare Enemy or Boss</span><span>T</span></div>
             <div class="stat-line"><span>Block & Timed Parry</span><span>F</span></div>
             <div class="stat-line"><span>Solar Resonator / Select (1-6)</span><span>Q / 1-6</span></div>
             <div class="stat-line"><span>Interact / Quick Potion / Switch Weapon</span><span>E / H / R</span></div>
@@ -545,6 +611,11 @@ LD.UI = (() => {
         document.getElementById('rngMusic').oninput = updateAudio;
         document.getElementById('rngSfx').oninput = updateAudio;
         document.getElementById('chkMute').onchange = updateAudio;
+        document.getElementById('chkPixelMode').onchange = (e) => {
+            LD.Sprites.setPixelMode(e.target.checked);
+            lastWeaponRendered = null;
+            LD.SaveSystem.saveSettings();
+        };
     }
 
     function renderPause() {
@@ -609,40 +680,36 @@ LD.UI = (() => {
 
         const ENDINGS = {
             good: {
-                title: 'GOOD ENDING — A NEW DAWN',
+                title: 'GOOD ENDING — A NEW DAWN (TRUE PACIFIST)',
                 color: '#54d68c',
-                text: 'With the Solar Reactor restored and your allies channeling the Solar Resonator in harmony, the fractured containment rings seal gently around the Sun. The crimson storms clear, golden dawn returns to Asterion, and the surviving world begins to heal.'
-            },
-            bad: {
-                title: 'BAD ENDING — THE LAST DAY',
-                color: '#e95b68',
-                text: 'Without sufficient stabilization or evacuation, the Heart of the Sun collapses under your Resonator\'s surge. A blinding scarlet wave sweeps across the Forgotten Lands, turning sky and stone to silent ash.'
+                text: 'You spared every creature and guardian you encountered! Pip, Bzz-7, Argos, Solara, and Nyx unite around your Solar Resonator, weaving their light and shadow into the fractured Sun. Instead of exploding on Day 7, the star heals into a warm, peaceful dawn across both worlds!'
             },
             neutral: {
-                title: 'NEUTRAL ENDING — A NEW HOME',
+                title: 'NEUTRAL ENDING — ASHES OF TOMORROW',
                 color: '#5aa9ff',
-                text: 'The Sun above cannot be saved—but Commander Mira\'s Ark Transit Beacon guides the people of the City of Last Light deep into the crystal shelters of the Underground Kingdom. Surface civilization fades, yet humanity endures below.'
+                text: 'Some foes fell to your blade while others were shown mercy. With partial allies and salvaged relays, you shield Planet Aetheris from the worst of the solar shockwave—humanity and its new neighbors survive, though the sky carries scars of your mixed choices.'
             },
-            secret_preserve: {
-                title: 'SECRET ENDING — THE TRUE ORIGIN (THE ETERNAL CAGE)',
-                color: '#ffbe42',
-                text: 'Armed with the Architects\' Containment Cipher, you uncover the truth: the Sun was never a natural star, but a stellar prison forged to hold the First Devourer. You rewrite the containment seals with your Resonator, locking the ancient horror away for another ten thousand years.'
-            },
-            secret_release: {
-                title: 'SECRET ENDING — THE TRUE ORIGIN (DAWN UNBOUND)',
-                color: '#c07bff',
-                text: 'Using the Architects\' Containment Cipher, you shatter the false Sun\'s prison lattice. An ancient cosmic entity rises into the twilight—not to burn the planet, but to reclaim the stolen starlight and leave a cold, quiet, free sky overhead.'
+            bad: {
+                title: 'BAD ENDING — THE LAST DAY (PATH OF RUIN)',
+                color: '#e95b68',
+                text: 'You slew every creature and guardian in your path, claiming their weapons while silencing every voice. Alone at the Heart of the Sun without harmony to mend it, the unstable core detonates—leaving only silence, ash, and empty victory.'
             }
         };
 
-        const ed = ENDINGS[endingKey] || ENDINGS.good;
-        const flags = LD.World.state.flags;
+        const ed = ENDINGS[endingKey] || ENDINGS.neutral;
+        const w = LD.World.state;
+        const flags = w.flags;
+        const originNote = flags.knows_true_origin
+            ? '<p style="color:#facc15;font-size:0.86rem">✦ TRUE ORIGIN DISCOVERED: You uncovered the Architects\' Cipher—knowing the Sun was a stellar cage around the First Devourer.</p>'
+            : '';
         modalBody.innerHTML = `
             <div class="card" style="text-align:center;padding:24px">
                 <h2 style="color:${ed.color};margin-top:0">${ed.title}</h2>
-                <p style="line-height:1.6;font-size:1rem">${ed.text}</p>
+                <p style="line-height:1.65;font-size:1rem">${ed.text}</p>
+                ${originNote}
                 <div class="small-note" style="margin:16px 0">
-                    Argos: ${flags.argos_outcome || 'Unresolved'} · Solara: ${flags.solara_outcome || 'Unresolved'} · Nyx: ${flags.nyx_outcome || 'Unresolved'} · World Corruption: ${LD.World.state.corruption}%
+                    Spared: ${w.spares} · Killed: ${w.kills} · Puzzles Solved: ${w.puzzlesSolved} · Companions: ${w.companions.join(', ') || 'None'}<br/>
+                    Argos: ${flags.argos_outcome || 'Unresolved'} · Solara: ${flags.solara_outcome || 'Unresolved'} · Nyx: ${flags.nyx_outcome || 'Unresolved'}
                 </div>
                 <button class="btn btn-solar" id="btnEndMenu">Return to Main Menu</button>
             </div>
@@ -657,6 +724,15 @@ LD.UI = (() => {
         closeModal();
     };
     document.getElementById('btnHudPause').onclick = () => openPause();
+    const talkBtn = document.getElementById('btnHudTalk');
+    if (talkBtn) {
+        talkBtn.onclick = () => {
+            if (LD.Engine.state.mode !== 'playing') return;
+            if (!LD.Bosses.openTalk() && !LD.Enemies.openTalkNearest()) {
+                toast('Move closer to an enemy or boss and press [T] to Talk!');
+            }
+        };
+    }
     document.querySelectorAll('.hud-btn[data-panel]').forEach(btn => {
         btn.onclick = () => openPanel(btn.dataset.panel);
     });
@@ -676,6 +752,7 @@ LD.UI = (() => {
         showMainMenu,
         togglePanel,
         openPanel,
+        openCustomModal,
         openPause,
         closeModal,
         openDeathModal,

@@ -108,7 +108,7 @@ LD.Combat = (() => {
 
         let landed = false;
         for (const en of LD.Enemies.list) {
-            if (en.dead) continue;
+            if (en.dead || en.spared) continue;
             if (LD.Engine.rectOverlap(hx, hy, hw, hh, en.x, en.y, en.w, en.h)) {
                 const { dmg, isCrit } = rollDamage(mult);
                 damageEnemy(en, dmg, p.facing, isCrit, eq.uniqueEffects.has('burn_arrows'), cat.knock);
@@ -136,7 +136,7 @@ LD.Combat = (() => {
         const finalDmg = isCrit ? Math.round(dmg * 1.5) : dmg;
 
         for (const en of LD.Enemies.list) {
-            if (en.dead) continue;
+            if (en.dead || en.spared) continue;
             const d = Math.hypot((en.x + en.w / 2) - cx, (en.y + en.h / 2) - cy);
             if (d <= radius + en.w / 2) {
                 const dir = (en.x + en.w / 2) >= cx ? 1 : -1;
@@ -162,6 +162,7 @@ LD.Combat = (() => {
 
         const eq = LD.Inventory.getEquipmentBonuses();
         if (eq.uniqueEffects.has('void_drain') && isCrit) LD.Player.heal(6);
+        if (eq.uniqueEffects.has('echo_strike') && isCrit) LD.Player.gainSolar(6);
 
         LD.Audio.playSFX(isCrit ? 'crit' : 'hit');
         LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, isCrit ? '#ffbe42' : '#ff6b6b', isCrit ? 12 : 7, 140);

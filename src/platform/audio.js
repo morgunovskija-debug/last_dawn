@@ -1,6 +1,6 @@
 window.LD = window.LD || {};
 
-/* Procedural Web Audio API sound effects & adaptive region/combat/boss music */
+/* Multi-layered Web Audio API soundtrack (bass + chord + Undertale-inspired pixel melody) & SFX */
 LD.Audio = (() => {
     let ctx = null;
     let musicGain = null;
@@ -48,7 +48,7 @@ LD.Audio = (() => {
 
     function tone(freq, dur, type = 'triangle', vol = 0.25, dest = 'sfx', slideTo = null) {
         const c = ensureContext();
-        if (!c) return;
+        if (!c || !freq) return;
         const now = c.currentTime;
         const osc = c.createOscillator();
         const g = c.createGain();
@@ -57,7 +57,7 @@ LD.Audio = (() => {
         if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
 
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(vol, now + 0.012);
+        g.gain.linearRampToValueAtTime(vol, now + 0.014);
         g.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
         osc.connect(g);
@@ -80,6 +80,11 @@ LD.Audio = (() => {
             case 'parry':   tone(760, 0.22, 'sine',     0.28, 'sfx', 1120); break;
             case 'solar':   tone(330, 0.34, 'sine',     0.26, 'sfx', 660); break;
             case 'loot':    tone(587, 0.14, 'triangle', 0.18, 'sfx', 880); break;
+            case 'mercy':
+                tone(523.25, 0.14, 'sine', 0.20);
+                setTimeout(() => tone(659.25, 0.16, 'sine', 0.20), 90);
+                setTimeout(() => tone(783.99, 0.24, 'triangle', 0.22), 180);
+                break;
             case 'levelup':
                 tone(440, 0.16, 'triangle', 0.22);
                 setTimeout(() => tone(554, 0.16, 'triangle', 0.22), 110);
@@ -90,13 +95,16 @@ LD.Audio = (() => {
     }
 
     const TRACKS = {
-        menu:           { tempo: 520, notes: [220, 261.6, 329.6, 293.7, 220, 261.6, 392, 329.6], wave: 'sine' },
-        hq:             { tempo: 480, notes: [261.6, 329.6, 392, 493.9, 392, 329.6, 293.7, 349.2], wave: 'triangle' },
-        explore_forest: { tempo: 440, notes: [196, 246.9, 293.7, 329.6, 293.7, 246.9, 220, 196], wave: 'triangle' },
-        explore_desert: { tempo: 410, notes: [220, 233.1, 293.7, 349.2, 329.6, 293.7, 233.1, 220], wave: 'sine' },
-        explore_caves:  { tempo: 500, notes: [164.8, 196, 246.9, 233.1, 196, 174.6, 164.8, 146.8], wave: 'sine' },
-        explore_city:   { tempo: 380, notes: [196, 220, 261.6, 246.9, 196, 174.6, 196, 220], wave: 'triangle' },
-        boss:           { tempo: 240, notes: [146.8, 146.8, 220, 174.6, 164.8, 146.8, 233.1, 220], wave: 'sawtooth' }
+        menu:           { tempo: 420, wave: 'sine',     lead: [261.6, 329.6, 392.0, 523.2, 493.9, 392.0, 329.6, 293.7], bass: [130.8, 130.8, 164.8, 146.8] },
+        cutscene:       { tempo: 460, wave: 'sine',     lead: [392.0, 440.0, 493.9, 587.3, 523.2, 493.9, 440.0, 392.0], bass: [196.0, 174.6, 164.8, 146.8] },
+        solar_lab:      { tempo: 380, wave: 'triangle', lead: [220.0, 0, 261.6, 329.6, 293.7, 0, 261.6, 246.9],          bass: [110.0, 110.0, 130.8, 98.0] },
+        puzzle:         { tempo: 340, wave: 'sine',     lead: [329.6, 392.0, 440.0, 392.0, 329.6, 293.7, 329.6, 440.0], bass: [164.8, 146.8, 130.8, 146.8] },
+        hq:             { tempo: 430, wave: 'triangle', lead: [261.6, 329.6, 392.0, 493.9, 440.0, 392.0, 349.2, 329.6], bass: [130.8, 164.8, 174.6, 196.0] },
+        explore_forest: { tempo: 300, wave: 'triangle', lead: [261.6, 329.6, 392.0, 523.2, 440.0, 392.0, 329.6, 293.7], bass: [130.8, 146.8, 164.8, 196.0] },
+        explore_desert: { tempo: 320, wave: 'triangle', lead: [220.0, 233.1, 293.7, 349.2, 329.6, 293.7, 233.1, 220.0], bass: [110.0, 116.5, 146.8, 130.8] },
+        explore_caves:  { tempo: 390, wave: 'sine',     lead: [329.6, 392.0, 493.9, 440.0, 392.0, 329.6, 293.7, 246.9], bass: [164.8, 130.8, 146.8, 123.5] },
+        explore_city:   { tempo: 280, wave: 'square',   lead: [246.9, 293.7, 329.6, 392.0, 329.6, 293.7, 246.9, 220.0], bass: [123.5, 146.8, 164.8, 110.0] },
+        boss:           { tempo: 185, wave: 'square',   lead: [293.7, 293.7, 440.0, 415.3, 392.0, 349.2, 293.7, 349.2], bass: [146.8, 146.8, 174.6, 130.8] }
     };
 
     function playMusic(trackName) {
@@ -110,10 +118,15 @@ LD.Audio = (() => {
         stepIndex = 0;
         musicTimer = setInterval(() => {
             if (muted || !ctx || ctx.state !== 'running') return;
-            const n = track.notes[stepIndex % track.notes.length];
-            tone(n, track.tempo / 1000 * 0.9, track.wave, trackName === 'boss' ? 0.08 : 0.09, 'music');
-            if (stepIndex % 4 === 0) {
-                tone(n * 0.5, track.tempo / 1000 * 1.4, 'sine', 0.08, 'music');
+            const n = track.lead[stepIndex % track.lead.length];
+            const b = track.bass[Math.floor(stepIndex / 2) % track.bass.length];
+            const dur = track.tempo / 1000 * 0.92;
+            if (n) tone(n, dur, track.wave, trackName === 'boss' ? 0.065 : 0.085, 'music');
+            if (stepIndex % 2 === 0 && b) {
+                tone(b, dur * 1.6, 'triangle', 0.075, 'music');
+            }
+            if (stepIndex % 4 === 0 && n) {
+                tone(n * 1.5, dur * 0.8, 'sine', 0.04, 'music');
             }
             stepIndex++;
         }, track.tempo);

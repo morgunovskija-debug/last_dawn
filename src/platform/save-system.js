@@ -44,6 +44,11 @@ LD.SaveSystem = (() => {
                 flags: { ...w.flags },
                 hqLevels: { ...w.hqLevels },
                 allyTrust: { ...w.allyTrust },
+                companions: [...w.companions],
+                kills: w.kills,
+                spares: w.spares,
+                puzzlesSolved: w.puzzlesSolved,
+                dayRemaining: w.dayRemaining,
                 corruption: w.corruption,
                 openedChests: [...w.openedChests],
                 activatedMechanisms: [...w.activatedMechanisms]
@@ -99,6 +104,11 @@ LD.SaveSystem = (() => {
         w.flags = data.world.flags || {};
         w.hqLevels = data.world.hqLevels || w.hqLevels;
         w.allyTrust = data.world.allyTrust || w.allyTrust;
+        w.companions = data.world.companions || [];
+        w.kills = data.world.kills || 0;
+        w.spares = data.world.spares || 0;
+        w.puzzlesSolved = data.world.puzzlesSolved || 0;
+        w.dayRemaining = typeof data.world.dayRemaining === 'number' ? data.world.dayRemaining : 6;
         w.corruption = typeof data.world.corruption === 'number' ? data.world.corruption : 28;
         w.openedChests = data.world.openedChests || [];
         w.activatedMechanisms = data.world.activatedMechanisms || [];
@@ -152,7 +162,8 @@ LD.SaveSystem = (() => {
     function saveSettings() {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify({
             audio: LD.Audio.getSettings(),
-            bindings: LD.Engine.bindings
+            bindings: LD.Engine.bindings,
+            pixelMode: LD.Sprites.isPixelMode()
         }));
     }
 
@@ -163,6 +174,7 @@ LD.SaveSystem = (() => {
             const s = JSON.parse(raw);
             if (s.audio) LD.Audio.setVolumes(s.audio.musicVol, s.audio.sfxVol, s.audio.muted);
             if (s.bindings) Object.assign(LD.Engine.bindings, s.bindings);
+            if (typeof s.pixelMode === 'boolean') LD.Sprites.setPixelMode(s.pixelMode);
         } catch (_) {}
     }
 

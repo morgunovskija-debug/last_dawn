@@ -1,7 +1,7 @@
 window.LD = window.LD || {};
 
 LD.Inventory = (() => {
-    const SLOTS = ['weapon', 'helmet', 'chest', 'gloves', 'boots', 'amulet', 'ring'];
+    const SLOTS = ['weapon', 'helmet', 'chest', 'gloves', 'boots', 'amulet', 'ring', 'artifact1', 'artifact2'];
 
     const state = {
         items: [],
@@ -12,7 +12,9 @@ LD.Inventory = (() => {
             gloves: 'leather_grips',
             boots: 'worn_boots',
             amulet: null,
-            ring: null
+            ring: null,
+            artifact1: null,
+            artifact2: null
         },
         shards: 30,
         documents: []
@@ -22,7 +24,7 @@ LD.Inventory = (() => {
         state.items = [
             { id: 'healing_potion', qty: 3 },
             { id: 'solar_vial', qty: 1 },
-            { id: 'ash_hatchet', qty: 1 }
+            { id: 'supply_crate', qty: 1 }
         ];
         state.equipped = {
             weapon: 'rustblade',
@@ -31,7 +33,9 @@ LD.Inventory = (() => {
             gloves: 'leather_grips',
             boots: 'worn_boots',
             amulet: null,
-            ring: null
+            ring: null,
+            artifact1: null,
+            artifact2: null
         };
         state.shards = 30;
         state.documents = [];
@@ -92,14 +96,19 @@ LD.Inventory = (() => {
         }
     }
 
-    function equip(invIndex) {
+    function equip(invIndex, targetSlot = null) {
         const entry = state.items[invIndex];
         if (!entry) return;
         const tmpl = LD.Items.get(entry.id);
-        if (!tmpl || tmpl.type !== 'equipment') return;
+        if (!tmpl || (tmpl.type !== 'equipment' && tmpl.type !== 'artifact')) return;
 
-        const prevId = state.equipped[tmpl.slot];
-        state.equipped[tmpl.slot] = tmpl.id;
+        let slot = targetSlot || tmpl.slot;
+        if (tmpl.type === 'artifact') {
+            slot = !state.equipped.artifact1 ? 'artifact1' : (!state.equipped.artifact2 ? 'artifact2' : 'artifact1');
+        }
+
+        const prevId = state.equipped[slot];
+        state.equipped[slot] = tmpl.id;
         state.items.splice(invIndex, 1);
         if (prevId) state.items.push({ id: prevId, qty: 1 });
 
@@ -124,8 +133,17 @@ LD.Inventory = (() => {
         const entry = state.items[invIndex];
         if (!entry) return;
         const tmpl = LD.Items.get(entry.id);
-        if (!tmpl || tmpl.type !== 'consumable') return;
+        if (!tmpl) return;
 
+        if (tmpl.type === 'lootbox') {
+            const boxId = entry.id;
+            entry.qty--;
+            if (entry.qty <= 0) state.items.splice(invIndex, 1);
+            LD.Crafting.openLootBox(boxId);
+            return;
+        }
+
+        if (tmpl.type !== 'consumable') return;
         const ef = tmpl.effect || {};
         if (ef.hp) LD.Player.heal(ef.hp);
         if (ef.stam) LD.Player.stamina = Math.min(LD.Player.maxStamina, LD.Player.stamina + ef.stam);

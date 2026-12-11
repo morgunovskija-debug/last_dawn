@@ -23,7 +23,17 @@ LD.ITEMS = {
     rustblade: {
         id: 'rustblade', name: 'Wanderer Rustblade', type: 'equipment', slot: 'weapon', weaponCat: 'sword',
         rarity: 'common', stats: { atk: 12, crit: 5 },
-        desc: 'A weathered iron sword carried across the Forgotten Lands.'
+        desc: 'A weathered iron sword salvaged from the Solar Lab locker.'
+    },
+    slime_sabre: {
+        id: 'slime_sabre', name: 'Gel-Tempered Sabre', type: 'equipment', slot: 'weapon', weaponCat: 'sword',
+        rarity: 'uncommon', stats: { atk: 19, crit: 10 },
+        desc: 'A glowing emerald blade forged from Pip\'s condensed bio-gel.'
+    },
+    drone_bow: {
+        id: 'drone_bow', name: 'Scout Pulse Carbine', type: 'equipment', slot: 'weapon', weaponCat: 'bow',
+        rarity: 'uncommon', stats: { atk: 18, crit: 14, spd: 12 },
+        desc: 'Retrofitted brass emitter taken from a downed scout drone.'
     },
     iron_greatsword: {
         id: 'iron_greatsword', name: 'Asterion Claymore', type: 'equipment', slot: 'weapon', weaponCat: 'greatsword',
@@ -55,6 +65,11 @@ LD.ITEMS = {
         rarity: 'rare', stats: { atk: 19, solarMax: 25, crit: 10 },
         desc: 'Channels solar energy into focused arcane spheres.'
     },
+    prism_halberd: {
+        id: 'prism_halberd', name: 'Starlight Halberd', type: 'equipment', slot: 'weapon', weaponCat: 'spear',
+        rarity: 'epic', stats: { atk: 32, crit: 16, solarMax: 20 },
+        desc: 'Crafted from Aetheris prism crystals and ancient gears.'
+    },
     argos_greatblade: {
         id: 'argos_greatblade', name: 'Corebreaker of Asterion', type: 'equipment', slot: 'weapon', weaponCat: 'greatsword',
         rarity: 'legendary', stats: { atk: 42, def: 6, crit: 12 }, uniqueEffect: 'lifesteal_solar',
@@ -76,8 +91,12 @@ LD.ITEMS = {
 
     // === ARMOR & ACCESSORIES ===
     traveler_hood: {
-        id: 'traveler_hood', name: 'Traveler Hood', type: 'equipment', slot: 'helmet',
-        rarity: 'common', stats: { def: 2, hpMax: 10 }, desc: 'Woven cloak hood offering modest shelter.'
+        id: 'traveler_hood', name: 'Lab Technician Visor', type: 'equipment', slot: 'helmet',
+        rarity: 'common', stats: { def: 2, hpMax: 10 }, desc: 'Protective visor worn in Sector-09 Solar Lab.'
+    },
+    drone_helm: {
+        id: 'drone_helm', name: 'Scout Chassis Helm', type: 'equipment', slot: 'helmet',
+        rarity: 'uncommon', stats: { def: 4, hpMax: 20, crit: 4 }, desc: 'Salvaged optical casing from Bzz-7.'
     },
     sentinel_helm: {
         id: 'sentinel_helm', name: 'Sentinel Visor', type: 'equipment', slot: 'helmet',
@@ -85,7 +104,11 @@ LD.ITEMS = {
     },
     traveler_coat: {
         id: 'traveler_coat', name: 'Ashen Brigandine', type: 'equipment', slot: 'chest',
-        rarity: 'common', stats: { def: 4, hpMax: 20 }, desc: 'Stitched leather reinforced against claws.'
+        rarity: 'common', stats: { def: 4, hpMax: 20 }, desc: 'Stitched leather reinforced against solar sparks.'
+    },
+    moss_vest: {
+        id: 'moss_vest', name: 'Bio-Gel Armor Vest', type: 'equipment', slot: 'chest',
+        rarity: 'uncommon', stats: { def: 7, hpMax: 35 }, desc: 'Resilient moss-weave plate harvested from slime gel.'
     },
     solar_cuirass: {
         id: 'solar_cuirass', name: 'Aegis of the First Dawn', type: 'equipment', slot: 'chest',
@@ -107,7 +130,7 @@ LD.ITEMS = {
     },
     worn_boots: {
         id: 'worn_boots', name: 'Pathfinder Boots', type: 'equipment', slot: 'boots',
-        rarity: 'common', stats: { spd: 15, def: 1 }, desc: 'Light boots made for ruined roads.'
+        rarity: 'common', stats: { spd: 15, def: 1 }, desc: 'Light boots made for alien trails and ruins.'
     },
     windstep_greaves: {
         id: 'windstep_greaves', name: 'Gale-Strider Greaves', type: 'equipment', slot: 'boots',
@@ -132,6 +155,54 @@ LD.ITEMS = {
         rarity: 'rare', stats: { crit: 12, atk: 5 }, desc: 'Sharpens focus when the sky turns crimson.'
     },
 
+    // === ARTIFACTS (Equippable in Artifact 1 & Artifact 2 slots!) ===
+    art_pacifist_halo: {
+        id: 'art_pacifist_halo', name: 'Halo of Gentle Light', type: 'artifact',
+        rarity: 'epic', stats: { hpMax: 30, def: 5 }, uniqueEffect: 'mercy_boost',
+        desc: 'Artifact: +35% Mercy gained when Talking, and gently heals you when pacifist.',
+        lore: 'Crafted by diplomats of Aetheris who believed even stars listen to kindness.'
+    },
+    art_chrono_prism: {
+        id: 'art_chrono_prism', name: 'Chrono-Resonance Prism', type: 'artifact',
+        rarity: 'rare', stats: { solarMax: 30, spd: 20 }, uniqueEffect: 'chrono_xp',
+        desc: 'Artifact: +20% XP gain and faster dodge recovery.',
+        lore: 'Refracts 7 days of dying starlight into crystalline clarity.'
+    },
+    art_solar_heart: {
+        id: 'art_solar_heart', name: 'Miniature Solar Heart', type: 'artifact',
+        rarity: 'legendary', stats: { hpMax: 45, solarMax: 40, atk: 6 }, uniqueEffect: 'solar_regen',
+        desc: 'Artifact: Continuously restores Solar Energy and empowers Resonator abilities.',
+        lore: 'A flawless spark salvaged from the Heart of the Sun.'
+    },
+    art_echo_stone: {
+        id: 'art_echo_stone', name: 'Aetheris Echo Stone', type: 'artifact',
+        rarity: 'rare', stats: { crit: 15, atk: 6 }, uniqueEffect: 'echo_strike',
+        desc: 'Artifact: Critical hits restore +6 Solar Energy and echo with light.',
+        lore: 'Hums in harmony with the crystalline caves beneath Aetheris.'
+    },
+    art_aether_compass: {
+        id: 'art_aether_compass', name: 'Wayfinder Compass', type: 'artifact',
+        rarity: 'uncommon', stats: { spd: 30, stamMax: 20 }, uniqueEffect: 'treasure_luck',
+        desc: 'Artifact: +30 Speed, +20 Stamina, and better odds inside Loot Boxes.',
+        lore: 'Its needle ignores magnetic north and points straight toward forgotten caches.'
+    },
+    art_void_anchor: {
+        id: 'art_void_anchor', name: 'Twilight Anchor', type: 'artifact',
+        rarity: 'epic', stats: { def: 10, hpMax: 40 }, uniqueEffect: 'shadow_evade',
+        desc: 'Artifact: Extends dodge invulnerability and shields against harsh flares.',
+        lore: 'Forged from Nyx\'s calm darkness to steady wanderers in solar storms.'
+    },
+
+    // === LOOT BOXES ===
+    supply_crate: {
+        id: 'supply_crate', name: 'Solar Supply Crate', type: 'lootbox', rarity: 'uncommon',
+        stackable: true, desc: 'Open to roll gear, crafting parts, potions, or a rare Artifact!'
+    },
+    relic_box: {
+        id: 'relic_box', name: 'Ancient Relic Loot Box', type: 'lootbox', rarity: 'epic',
+        stackable: true, desc: 'Encrypted Architect cache containing Rare/Epic gear or Artifacts!'
+    },
+
     // === CONSUMABLES ===
     healing_potion: {
         id: 'healing_potion', name: 'Solar Tonic', type: 'consumable', rarity: 'common',
@@ -147,9 +218,25 @@ LD.ITEMS = {
     },
 
     // === CRAFTING MATERIALS ===
+    slime_gel: {
+        id: 'slime_gel', name: 'Luminous Bio-Gel', type: 'material', rarity: 'common',
+        stackable: true, desc: 'Springy luminescent gel used for tonics and bio-weave armor.'
+    },
+    drone_capacitor: {
+        id: 'drone_capacitor', name: 'Brass Capacitor', type: 'material', rarity: 'uncommon',
+        stackable: true, desc: 'Compact power cell salvaged from lab relays or scout drones.'
+    },
+    prism_crystal: {
+        id: 'prism_crystal', name: 'Aether Prism Shard', type: 'material', rarity: 'rare',
+        stackable: true, desc: 'Refractive alien crystal essential for crafting Artifacts.'
+    },
+    star_dust: {
+        id: 'star_dust', name: 'Condensed Star-Dust', type: 'material', rarity: 'rare',
+        stackable: true, desc: 'Sparkling solar residue left by resolved puzzles and flares.'
+    },
     asterion_stone: {
         id: 'asterion_stone', name: 'Asterion Core Fragment', type: 'material', rarity: 'rare',
-        stackable: true, desc: 'Dense enchanted stone from Argos\'s chassis. Used to upgrade gear or HQ.'
+        stackable: true, desc: 'Dense enchanted stone from Argos\'s chassis. Used to craft Artifacts & gear.'
     },
     phoenix_ash: {
         id: 'phoenix_ash', name: 'Radiant Phoenix Ash', type: 'material', rarity: 'epic',
@@ -177,6 +264,10 @@ LD.ITEMS = {
         id: 'evac_beacon', name: 'Ark Transit Beacon', type: 'quest', rarity: 'epic',
         stackable: false, desc: 'Coordinates deep-earth shelter evacuation for the City of the Last Light.'
     },
+    doc_lab_warning: {
+        id: 'doc_lab_warning', name: 'Lab Memo: 7-Day Collapse', type: 'document', rarity: 'uncommon',
+        stackable: false, desc: 'Observatory telemetry: Stellar shell containment failing. Estimated detonation: 7 days.'
+    },
     doc_sun_birth: {
         id: 'doc_sun_birth', name: 'Log 01: The Forged Star', type: 'document', rarity: 'uncommon',
         stackable: false, desc: 'Ancient tablet detailing how the First Civilization built a stellar cage.'
@@ -186,3 +277,19 @@ LD.ITEMS = {
         stackable: false, desc: 'Warning etched in obsidian: the crimson flares are not decay—they are claws.'
     }
 };
+
+LD.RECIPES = [
+    { id: 'rec_potion',      output: 'healing_potion',  qty: 2, shards: 12, mats: { slime_gel: 1 } },
+    { id: 'rec_greater',     output: 'greater_potion',  qty: 1, shards: 28, mats: { slime_gel: 1, star_dust: 1 } },
+    { id: 'rec_solar_vial',  output: 'solar_vial',      qty: 1, shards: 18, mats: { star_dust: 1 } },
+    { id: 'rec_crate',       output: 'supply_crate',    qty: 1, shards: 35, mats: { ancient_gear: 1, drone_capacitor: 1 } },
+    { id: 'rec_moss_vest',   output: 'moss_vest',       qty: 1, shards: 30, mats: { slime_gel: 2 } },
+    { id: 'rec_prism_halberd',output:'prism_halberd',   qty: 1, shards: 75, mats: { prism_crystal: 2, ancient_gear: 2 } },
+    { id: 'rec_solar_cuirass',output:'solar_cuirass',   qty: 1, shards: 90, mats: { asterion_stone: 1, star_dust: 2 } },
+    { id: 'rec_art_compass', output: 'art_aether_compass', qty: 1, shards: 45, mats: { ancient_gear: 1, prism_crystal: 1 } },
+    { id: 'rec_art_echo',    output: 'art_echo_stone',  qty: 1, shards: 55, mats: { prism_crystal: 2, star_dust: 1 } },
+    { id: 'rec_art_chrono',  output: 'art_chrono_prism',qty: 1, shards: 70, mats: { prism_crystal: 2, drone_capacitor: 1 } },
+    { id: 'rec_art_halo',    output: 'art_pacifist_halo',qty: 1, shards: 65, mats: { star_dust: 2, slime_gel: 1 } },
+    { id: 'rec_art_void',    output: 'art_void_anchor', qty: 1, shards: 95, mats: { shadow_core: 1, asterion_stone: 1 } },
+    { id: 'rec_art_heart',   output: 'art_solar_heart', qty: 1, shards: 130, mats: { phoenix_ash: 1, prism_crystal: 2, star_dust: 2 } }
+];

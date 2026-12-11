@@ -11,11 +11,15 @@ document.addEventListener('DOMContentLoaded', () => {
         LD.Inventory.reset();
         LD.World.reset();
         LD.Quests.reset();
+        LD.Quests.start('q_lab_escape', true);
         LD.Player.reset();
-        LD.World.loadRegion('forgotten_lands');
+        LD.World.loadRegion('solar_lab');
         LD.SaveSystem.autosave();
         LD.UI.showGameUI();
-        LD.UI.toast('Welcome to LAST DAWN. Speak with Elder Rowan to the right.');
+        LD.Cutscene.playOpeningLore(() => {
+            LD.Audio.playMusic('solar_lab');
+            LD.UI.toast('Repair the 3 Lab Systems [E] on the platforms, then check the Main Terminal!');
+        });
     }
 
     document.getElementById('btnNewGame').onclick = startNewGame;

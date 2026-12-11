@@ -1,8 +1,12 @@
 window.LD = window.LD || {};
 
-/* Procedural pixel-art generator on offscreen canvases (crisp pixel density, zero emoji placeholders) */
+/* Crisp Undertale-inspired colorful pixel-art generator + optional painted atlas toggle */
 LD.Sprites = (() => {
     const cache = {};
+    let pixelMode = true;
+
+    function setPixelMode(val) { pixelMode = !!val; }
+    function isPixelMode() { return pixelMode; }
 
     function makeCanvas(w, h) {
         const c = document.createElement('canvas');
@@ -21,149 +25,169 @@ LD.Sprites = (() => {
     // Draw player 24x32 pixel grid scaled 2x -> 48x64
     function createPlayerFrame(pose, step) {
         const { c, ctx } = makeCanvas(48, 64);
-        ctx.scale(2, 2); // 24x32 logical pixel grid
+        ctx.scale(2, 2);
 
         const bob = (pose === 'idle' && step === 1) ? 1 : 0;
         const legSpread = (pose === 'walk' || pose === 'run') ? (step % 2 === 0 ? 3 : -2) : (pose === 'jump' ? 2 : 0);
         const lean = pose === 'dodge' ? 3 : (pose === 'run' ? 1 : 0);
-        const hurtTint = pose === 'hurt' ? '#ff9999' : null;
+        const hurtTint = pose === 'hurt' ? '#ff7eb6' : null;
 
-        // Shadow under feet
-        px(ctx, 6, 30, 12, 2, 'rgba(0,0,0,0.35)');
+        px(ctx, 6, 30, 12, 2, 'rgba(0,0,0,0.4)');
 
-        // Cloak / scarf
-        const cloakColor = hurtTint || '#b93b4b';
-        const cloakDark = '#782230';
-        px(ctx, 5 - lean, 12 + bob, 4, 11, cloakDark);
+        // Vibrant scarf / cloak (Undertale-style bright silhouette)
+        const cloakColor = hurtTint || '#f43f5e';
+        const cloakDark = '#9f1239';
+        px(ctx, 4 - lean, 12 + bob, 4, 11, cloakDark);
         px(ctx, 7, 10 + bob, 10, 4, cloakColor);
 
-        // Legs
-        px(ctx, 8 + legSpread * 0.5, 22, 3, 8, '#262b3d');
-        px(ctx, 13 - legSpread * 0.5, 22, 3, 8, '#1e2230');
-        // Boots
-        px(ctx, 8 + legSpread * 0.5, 28, 4, 3, '#4c382e');
-        px(ctx, 13 - legSpread * 0.5, 28, 4, 3, '#3b2b23');
+        // Legs & boots
+        px(ctx, 8 + legSpread * 0.5, 22, 3, 8, '#334155');
+        px(ctx, 13 - legSpread * 0.5, 22, 3, 8, '#1e293b');
+        px(ctx, 8 + legSpread * 0.5, 28, 4, 3, '#92400e');
+        px(ctx, 13 - legSpread * 0.5, 28, 4, 3, '#78350f');
 
-        // Torso / Tunic
-        px(ctx, 8 + lean, 12 + bob, 8, 10, hurtTint || '#3b4a6b');
-        px(ctx, 9 + lean, 13 + bob, 6, 8, '#4e638e');
-        // Solar Resonator chest emblem
-        px(ctx, 11 + lean, 15 + bob, 2, 3, '#f5b942');
-        px(ctx, 11 + lean, 16 + bob, 2, 1, '#fff3b0');
+        // Tunic + glowing Solar Resonator core
+        px(ctx, 8 + lean, 12 + bob, 8, 10, hurtTint || '#2563eb');
+        px(ctx, 9 + lean, 13 + bob, 6, 8, '#38bdf8');
+        px(ctx, 11 + lean, 15 + bob, 2, 3, '#facc15');
+        px(ctx, 11 + lean, 16 + bob, 2, 1, '#fef08a');
 
-        // Head & Hood
-        px(ctx, 8 + lean, 4 + bob, 8, 8, hurtTint || '#2b3248');
-        px(ctx, 9 + lean, 3 + bob, 6, 2, '#3a4361');
-        // Face visor & glowing eyes
-        px(ctx, 10 + lean, 6 + bob, 5, 4, '#141724');
-        px(ctx, 12 + lean, 7 + bob, 1, 2, '#f5b942');
-        px(ctx, 14 + lean, 7 + bob, 1, 2, '#f5b942');
+        // Hood & expressive glowing eyes
+        px(ctx, 8 + lean, 4 + bob, 8, 8, hurtTint || '#1e293b');
+        px(ctx, 9 + lean, 3 + bob, 6, 2, '#475569');
+        px(ctx, 10 + lean, 6 + bob, 5, 4, '#090d16');
+        px(ctx, 12 + lean, 7 + bob, 1, 2, '#facc15');
+        px(ctx, 14 + lean, 7 + bob, 1, 2, '#facc15');
 
-        // Arms / Pose specifics
         if (pose === 'attack_light' || pose === 'attack_heavy' || pose === 'attack_air') {
-            px(ctx, 15 + lean, 13 + bob, 6, 3, '#4e638e');
-            px(ctx, 18 + lean, 11 + bob, 2, 5, '#f5b942');
+            px(ctx, 15 + lean, 13 + bob, 6, 3, '#38bdf8');
+            px(ctx, 18 + lean, 10 + bob, 2, 6, '#facc15');
         } else if (pose === 'block') {
-            px(ctx, 15, 11, 3, 10, '#f5b942');
-            px(ctx, 16, 12, 2, 8, '#fff3b0');
+            px(ctx, 15, 11, 3, 10, '#facc15');
+            px(ctx, 16, 12, 2, 8, '#fef08a');
         } else if (pose === 'resonator' || pose === 'heal') {
-            px(ctx, 15, 10 + bob, 4, 3, '#f5b942');
-            px(ctx, 17, 7 + bob, 4, 4, pose === 'heal' ? '#54d68c' : '#fff3b0');
+            px(ctx, 15, 10 + bob, 4, 3, '#facc15');
+            px(ctx, 17, 7 + bob, 4, 4, pose === 'heal' ? '#4ade80' : '#fef08a');
         } else if (pose === 'death') {
             ctx.clearRect(0, 0, 24, 32);
-            px(ctx, 3, 25, 18, 5, '#3b4a6b');
-            px(ctx, 2, 24, 6, 6, '#2b3248');
-            px(ctx, 9, 26, 4, 2, '#b93b4b');
+            px(ctx, 3, 25, 18, 5, '#38bdf8');
+            px(ctx, 2, 24, 6, 6, '#1e293b');
+            px(ctx, 9, 26, 4, 2, '#f43f5e');
         } else {
-            px(ctx, 6 + lean, 14 + bob, 2, 7, '#3b4a6b');
-            px(ctx, 16 + lean, 14 + bob, 2, 7, '#4e638e');
+            px(ctx, 6 + lean, 14 + bob, 2, 7, '#2563eb');
+            px(ctx, 16 + lean, 14 + bob, 2, 7, '#38bdf8');
         }
         return c;
     }
 
     function getPlayerSprite(pose, step) {
-        const row = pose === 'run' || pose === 'walk' ? 1 :
-            pose.startsWith('attack') ? 2 : ['jump', 'fall', 'dodge'].includes(pose) ? 3 : 0;
-        const column = pose === 'jump' ? 1 : pose === 'fall' ? 3 : pose === 'dodge' ? 2 : step % 4;
-        const art = LD.Art.frame('hero', 4, 4, column, row, 80, 80);
-        if (art) return art;
+        if (!pixelMode) {
+            const row = pose === 'run' || pose === 'walk' ? 1 :
+                pose.startsWith('attack') ? 2 : ['jump', 'fall', 'dodge'].includes(pose) ? 3 : 0;
+            const column = pose === 'jump' ? 1 : pose === 'fall' ? 3 : pose === 'dodge' ? 2 : step % 4;
+            const art = LD.Art.frame('hero', 4, 4, column, row, 80, 80);
+            if (art) return art;
+        }
         const key = `p_${pose}_${step}`;
         if (!cache[key]) cache[key] = createPlayerFrame(pose, step);
         return cache[key];
     }
 
     function getEnemySprite(type, frame) {
-        const index = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
-            'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'].indexOf(type);
-        const artSize = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(type) ? 80 : 64;
-        const art = index >= 0 && LD.Art.frame('actors', 4, 3, index % 4, Math.floor(index / 4), artSize, artSize);
-        if (art) return art;
+        if (!pixelMode) {
+            const index = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
+                'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'].indexOf(type);
+            const artSize = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(type) ? 80 : 64;
+            const art = index >= 0 && LD.Art.frame('actors', 4, 3, index % 4, Math.floor(index / 4), artSize, artSize);
+            if (art) return art;
+        }
         const key = `e_${type}_${frame}`;
         if (cache[key]) return cache[key];
 
-        let size = 40;
+        let size = 44;
         if (type === 'elite_warden' || type === 'solar_titan' || type === 'void_harbinger') size = 56;
         const { c, ctx } = makeCanvas(size, size);
-        const s = size / 16; // 16x16 logical grid
+        const s = size / 16;
         ctx.scale(s, s);
         const bob = frame % 2;
 
-        if (type === 'corrupted_wolf') {
-            px(ctx, 3, 8 + bob, 9, 5, '#4b2333');
-            px(ctx, 10, 5 + bob, 5, 5, '#5e2c3f');
-            px(ctx, 11, 3 + bob, 1, 2, '#7d3a53');
-            px(ctx, 13, 6 + bob, 1, 1, '#ff4d6d'); // glowing eye
-            px(ctx, 4, 13, 2, 3, '#331522');
-            px(ctx, 9, 13, 2, 3, '#331522');
-            px(ctx, 1, 7 + bob, 3, 2, '#d94352');
+        if (type === 'pip_slime') {
+            // Expressive Undertale-style bouncy moss slime with tiny visor
+            px(ctx, 3, 7 + bob, 10, 7 - bob, '#22c55e');
+            px(ctx, 4, 5 + bob, 8, 3, '#4ade80');
+            px(ctx, 5, 4 + bob, 6, 2, '#86efac');
+            // Cute eyes & blush
+            px(ctx, 5, 8 + bob, 2, 2, '#0f172a');
+            px(ctx, 9, 8 + bob, 2, 2, '#0f172a');
+            px(ctx, 4, 10 + bob, 1, 1, '#fb7185');
+            px(ctx, 11, 10 + bob, 1, 1, '#fb7185');
+            // Tiny leaf sprout
+            px(ctx, 7, 2 + bob, 2, 2, '#86efac');
+        } else if (type === 'stray_drone') {
+            // Cute brass & cyan hovering scout robot
+            px(ctx, 4, 4 + bob, 8, 7, '#d97706');
+            px(ctx, 5, 5 + bob, 6, 5, '#fbbf24');
+            px(ctx, 6, 6 + bob, 4, 3, '#0f172a');
+            px(ctx, 7, 7 + bob, 2, 1, '#38bdf8');
+            // Antenna & thrusters
+            px(ctx, 7, 2 + bob, 2, 2, '#38bdf8');
+            px(ctx, 5, 11 + bob, 2, 2, '#38bdf8');
+            px(ctx, 9, 11 + bob, 2, 2, '#38bdf8');
+        } else if (type === 'corrupted_wolf') {
+            px(ctx, 3, 8 + bob, 9, 5, '#881337');
+            px(ctx, 10, 5 + bob, 5, 5, '#be123c');
+            px(ctx, 11, 3 + bob, 1, 2, '#f43f5e');
+            px(ctx, 13, 6 + bob, 1, 1, '#fef08a');
+            px(ctx, 4, 13, 2, 3, '#4c0519');
+            px(ctx, 9, 13, 2, 3, '#4c0519');
+            px(ctx, 1, 7 + bob, 3, 2, '#fb7185');
         } else if (type === 'ancient_sentinel') {
-            px(ctx, 4, 3 + bob, 8, 11, '#586075');
-            px(ctx, 5, 4 + bob, 6, 9, '#737d96');
-            px(ctx, 7, 7 + bob, 2, 2, '#f5b942'); // chest core
-            px(ctx, 6, 1, 4, 3, '#444b5c');
-            px(ctx, 7, 2, 2, 1, '#48c9e8'); // eye slit
-            px(ctx, 12, 5 + bob, 2, 8, '#9aa5be'); // spear/shield
+            px(ctx, 4, 3 + bob, 8, 11, '#475569');
+            px(ctx, 5, 4 + bob, 6, 9, '#64748b');
+            px(ctx, 7, 7 + bob, 2, 2, '#facc15');
+            px(ctx, 6, 1, 4, 3, '#334155');
+            px(ctx, 7, 2, 2, 1, '#38bdf8');
+            px(ctx, 12, 5 + bob, 2, 8, '#cbd5e1');
         } else if (type === 'solar_wisp') {
-            px(ctx, 5, 4 + bob, 6, 6, '#f5b942');
-            px(ctx, 6, 5 + bob, 4, 4, '#fff3b0');
-            px(ctx, 4, 6 + bob, 1, 3, '#e86f38');
-            px(ctx, 11, 6 + bob, 1, 3, '#e86f38');
-            px(ctx, 6, 10 + bob, 4, 2, '#e86f38');
+            px(ctx, 5, 4 + bob, 6, 6, '#facc15');
+            px(ctx, 6, 5 + bob, 4, 4, '#fef08a');
+            px(ctx, 4, 6 + bob, 1, 3, '#f97316');
+            px(ctx, 11, 6 + bob, 1, 3, '#f97316');
+            px(ctx, 6, 10 + bob, 4, 2, '#f97316');
         } else if (type === 'shadow_lurker') {
-            px(ctx, 4, 3 + bob, 8, 12, '#1e1933');
-            px(ctx, 5, 5 + bob, 6, 9, '#2e254d');
-            px(ctx, 6, 6 + bob, 1, 2, '#b983ff');
-            px(ctx, 9, 6 + bob, 1, 2, '#b983ff');
-            px(ctx, 3, 12, 2, 3, '#130f21');
-            px(ctx, 11, 12, 2, 3, '#130f21');
+            px(ctx, 4, 3 + bob, 8, 12, '#312e81');
+            px(ctx, 5, 5 + bob, 6, 9, '#4c1d95');
+            px(ctx, 6, 6 + bob, 1, 2, '#e879f9');
+            px(ctx, 9, 6 + bob, 1, 2, '#e879f9');
+            px(ctx, 3, 12, 2, 3, '#1e1b4b');
+            px(ctx, 11, 12, 2, 3, '#1e1b4b');
         } else if (type === 'ash_raider') {
-            px(ctx, 5, 3 + bob, 6, 4, '#7a3b3b');
-            px(ctx, 4, 7 + bob, 8, 6, '#4d3236');
-            px(ctx, 6, 4 + bob, 4, 2, '#1a1215');
-            px(ctx, 8, 4 + bob, 1, 1, '#ff9d76');
-            px(ctx, 5, 13, 2, 3, '#2b1d20');
-            px(ctx, 9, 13, 2, 3, '#2b1d20');
-            px(ctx, 12, 6 + bob, 2, 6, '#b8c0d4');
+            px(ctx, 5, 3 + bob, 6, 4, '#b91c1c');
+            px(ctx, 4, 7 + bob, 8, 6, '#7f1d1d');
+            px(ctx, 6, 4 + bob, 4, 2, '#18181b');
+            px(ctx, 8, 4 + bob, 1, 1, '#fbbf24');
+            px(ctx, 5, 13, 2, 3, '#27272a');
+            px(ctx, 9, 13, 2, 3, '#27272a');
+            px(ctx, 12, 6 + bob, 2, 6, '#e2e8f0');
         } else if (type === 'elite_warden') {
-            px(ctx, 3, 2 + bob, 10, 12, '#3d4559');
-            px(ctx, 4, 4 + bob, 8, 9, '#55617d');
-            px(ctx, 6, 7 + bob, 4, 3, '#f5b942');
-            px(ctx, 1, 5 + bob, 2, 9, '#c78c28');
-            px(ctx, 13, 4 + bob, 2, 10, '#c0c8db');
+            px(ctx, 3, 2 + bob, 10, 12, '#334155');
+            px(ctx, 4, 4 + bob, 8, 9, '#475569');
+            px(ctx, 6, 7 + bob, 4, 3, '#facc15');
+            px(ctx, 1, 5 + bob, 2, 9, '#eab308');
+            px(ctx, 13, 4 + bob, 2, 10, '#e2e8f0');
         } else if (type === 'solar_titan') {
-            px(ctx, 3, 2 + bob, 10, 12, '#6e3222');
-            px(ctx, 4, 3 + bob, 8, 10, '#a3482c');
-            px(ctx, 6, 6 + bob, 4, 4, '#fff3b0');
-            px(ctx, 5, 14, 2, 2, '#4a2016');
-            px(ctx, 9, 14, 2, 2, '#4a2016');
+            px(ctx, 3, 2 + bob, 10, 12, '#9a3412');
+            px(ctx, 4, 3 + bob, 8, 10, '#ea580c');
+            px(ctx, 6, 6 + bob, 4, 4, '#fef08a');
+            px(ctx, 5, 14, 2, 2, '#431407');
+            px(ctx, 9, 14, 2, 2, '#431407');
         } else {
-            // void_harbinger
-            px(ctx, 3, 2 + bob, 10, 12, '#17112b');
-            px(ctx, 5, 4 + bob, 6, 8, '#382466');
-            px(ctx, 6, 6 + bob, 1, 2, '#ff4d8d');
-            px(ctx, 9, 6 + bob, 1, 2, '#ff4d8d');
-            px(ctx, 2, 7 + bob, 2, 6, '#6e4bc4');
-            px(ctx, 12, 7 + bob, 2, 6, '#6e4bc4');
+            px(ctx, 3, 2 + bob, 10, 12, '#1e1b4b');
+            px(ctx, 5, 4 + bob, 6, 8, '#6d28d9');
+            px(ctx, 6, 6 + bob, 1, 2, '#f472b6');
+            px(ctx, 9, 6 + bob, 1, 2, '#f472b6');
+            px(ctx, 2, 7 + bob, 2, 6, '#a855f7');
+            px(ctx, 12, 7 + bob, 2, 6, '#a855f7');
         }
 
         cache[key] = c;
@@ -171,81 +195,70 @@ LD.Sprites = (() => {
     }
 
     function getBossSprite(bossId, phase, frame) {
-        const index = ['argos', 'solara', 'nyx', 'solaris_vessel'].indexOf(bossId);
-        const art = index >= 0 && LD.Art.frame('actors', 4, 3, index, 2, 160, 160);
-        if (art) return art;
+        if (!pixelMode) {
+            const index = ['argos', 'solara', 'nyx', 'solaris_vessel'].indexOf(bossId);
+            const art = index >= 0 && LD.Art.frame('actors', 4, 3, index, 2, 160, 160);
+            if (art) return art;
+        }
         const key = `b_${bossId}_${phase}_${frame}`;
         if (cache[key]) return cache[key];
 
         const { c, ctx } = makeCanvas(128, 128);
-        ctx.scale(4, 4); // 32x32 logical pixel grid
+        ctx.scale(4, 4);
         const bob = frame % 2;
 
         if (bossId === 'argos') {
-            const armor = phase === 3 ? '#594848' : '#586278';
-            const trim = phase >= 2 ? '#f5b942' : '#8d99b5';
-            // Legs
-            px(ctx, 9, 23, 5, 8, '#373e4d');
-            px(ctx, 18, 23, 5, 8, '#373e4d');
-            // Torso
+            const armor = phase === 3 ? '#7f1d1d' : '#475569';
+            const trim = phase >= 2 ? '#facc15' : '#38bdf8';
+            px(ctx, 9, 23, 5, 8, '#334155');
+            px(ctx, 18, 23, 5, 8, '#334155');
             px(ctx, 7, 10 + bob, 18, 14, armor);
-            px(ctx, 9, 12 + bob, 14, 10, '#6c7791');
-            // Shoulders
+            px(ctx, 9, 12 + bob, 14, 10, '#64748b');
             px(ctx, 4, 9 + bob, 5, 6, trim);
             px(ctx, 23, 9 + bob, 5, 6, trim);
-            // Chest Solar Core
-            px(ctx, 13, 14 + bob, 6, 5, phase >= 2 ? '#ff6438' : '#f5b942');
-            px(ctx, 14, 15 + bob, 4, 3, '#fff3b0');
-            // Helmet
+            px(ctx, 13, 14 + bob, 6, 5, phase >= 2 ? '#fb7185' : '#facc15');
+            px(ctx, 14, 15 + bob, 4, 3, '#fef08a');
             px(ctx, 11, 4 + bob, 10, 7, armor);
-            px(ctx, 13, 7 + bob, 6, 2, '#141724');
-            px(ctx, 14, 7 + bob, 4, 1, phase === 3 ? '#ff4d6d' : '#f5b942');
-            // Massive Sword & Shield
-            px(ctx, 2, 12 + bob, 4, 13, '#444b5e');
-            px(ctx, 26, 6 + bob, 3, 20, '#c8d2eb');
+            px(ctx, 13, 7 + bob, 6, 2, '#0f172a');
+            px(ctx, 14, 7 + bob, 4, 1, phase === 3 ? '#f43f5e' : '#facc15');
+            px(ctx, 2, 12 + bob, 4, 13, '#334155');
+            px(ctx, 26, 6 + bob, 3, 20, '#e2e8f0');
             px(ctx, 27, 8 + bob, 1, 16, trim);
         } else if (bossId === 'solara') {
-            const wingColor = phase === 3 ? '#ff4d4d' : '#f5b942';
-            const wingEdge = phase >= 2 ? '#fff3b0' : '#e86f38';
+            const wingColor = phase === 3 ? '#f43f5e' : '#facc15';
+            const wingEdge = phase >= 2 ? '#fef08a' : '#f97316';
             const flap = frame % 2 === 0 ? -2 : 2;
-            // Wings
             px(ctx, 2, 9 + flap, 10, 6, wingColor);
             px(ctx, 1, 10 + flap, 8, 3, wingEdge);
             px(ctx, 20, 9 + flap, 10, 6, wingColor);
             px(ctx, 23, 10 + flap, 8, 3, wingEdge);
-            // Body & Tail
-            px(ctx, 12, 10 + bob, 8, 12, '#d94352');
-            px(ctx, 13, 12 + bob, 6, 8, '#f5b942');
+            px(ctx, 12, 10 + bob, 8, 12, '#e11d48');
+            px(ctx, 13, 12 + bob, 6, 8, '#facc15');
             px(ctx, 14, 22 + bob, 4, 7, wingEdge);
-            // Crowned Head
-            px(ctx, 13, 5 + bob, 6, 6, '#ff9f43');
-            px(ctx, 14, 3 + bob, 4, 2, '#fff3b0');
+            px(ctx, 13, 5 + bob, 6, 6, '#fb923c');
+            px(ctx, 14, 3 + bob, 4, 2, '#fef08a');
             px(ctx, 14, 7 + bob, 1, 1, '#fff');
             px(ctx, 17, 7 + bob, 1, 1, '#fff');
         } else if (bossId === 'nyx') {
-            const cloak = phase >= 2 ? '#1a1033' : '#120d21';
-            const glow = phase === 3 ? '#ff6495' : '#8b6bff';
-            // Shadow cloak & tendrils
+            const cloak = phase >= 2 ? '#312e81' : '#1e1b4b';
+            const glow = phase === 3 ? '#f472b6' : '#a78bfa';
             px(ctx, 8, 7 + bob, 16, 22, cloak);
-            px(ctx, 10, 9 + bob, 12, 16, '#261847');
-            px(ctx, 6, 18 - bob, 3, 10, '#362163');
-            px(ctx, 23, 18 - bob, 3, 10, '#362163');
-            // Mask & Void Eyes
-            px(ctx, 12, 5 + bob, 8, 7, '#d8dff2');
+            px(ctx, 10, 9 + bob, 12, 16, '#4c1d95');
+            px(ctx, 6, 18 - bob, 3, 10, '#6d28d9');
+            px(ctx, 23, 18 - bob, 3, 10, '#6d28d9');
+            px(ctx, 12, 5 + bob, 8, 7, '#e2e8f0');
             px(ctx, 13, 8 + bob, 2, 2, glow);
             px(ctx, 17, 8 + bob, 2, 2, glow);
-            // Orbiting shadow orb
             px(ctx, 4, 10 + bob * 2, 3, 3, glow);
             px(ctx, 25, 12 - bob * 2, 3, 3, glow);
         } else {
-            // solaris_vessel (Final Core Sentinel)
-            const gold = phase === 3 ? '#ff5c4d' : '#f5b942';
-            px(ctx, 10, 6 + bob, 12, 18, '#362328');
-            px(ctx, 11, 7 + bob, 10, 16, '#5c342b');
-            px(ctx, 13, 11 + bob, 6, 6, '#fff3b0');
+            const gold = phase === 3 ? '#f43f5e' : '#facc15';
+            px(ctx, 10, 6 + bob, 12, 18, '#451a03');
+            px(ctx, 11, 7 + bob, 10, 16, '#92400e');
+            px(ctx, 13, 11 + bob, 6, 6, '#fef08a');
             px(ctx, 5, 8 - bob, 4, 12, gold);
             px(ctx, 23, 8 - bob, 4, 12, gold);
-            px(ctx, 13, 2 + bob, 6, 3, '#fff3b0');
+            px(ctx, 13, 2 + bob, 6, 3, '#fef08a');
         }
 
         cache[key] = c;
@@ -254,21 +267,26 @@ LD.Sprites = (() => {
 
     function getNpcSprite(spriteType) {
         if (cache[spriteType]) return cache[spriteType];
+        if (spriteType === 'pip_npc') return getEnemySprite('pip_slime', 0);
+        if (spriteType === 'bzz7_npc') return getEnemySprite('stray_drone', 0);
         if (spriteType === 'argos_npc') return getBossSprite('argos', 1, 0);
         if (spriteType === 'solara_npc') return getBossSprite('solara', 1, 0);
         if (spriteType === 'nyx_npc') return getBossSprite('nyx', 1, 0);
-        const index = spriteType === 'npc_elder' ? 0 : spriteType === 'npc_scholar' ? 1 : 2;
-        const art = LD.Art.frame('npcs', 3, 1, index, 0, 74, 74);
-        if (art) return art;
+
+        if (!pixelMode) {
+            const index = spriteType === 'npc_elder' ? 0 : spriteType === 'npc_scholar' ? 1 : 2;
+            const art = LD.Art.frame('npcs', 3, 1, index, 0, 74, 74);
+            if (art) return art;
+        }
 
         const { c, ctx } = makeCanvas(48, 64);
         ctx.scale(2, 2);
-        const robe = spriteType === 'npc_elder' ? '#4f6b5a' : (spriteType === 'npc_scholar' ? '#7a5a3a' : '#3b4e6e');
+        const robe = spriteType === 'npc_elder' ? '#16a34a' : (spriteType === 'npc_scholar' ? '#d97706' : '#2563eb');
         px(ctx, 8, 12, 8, 16, robe);
-        px(ctx, 9, 5, 6, 7, '#d9b596');
-        px(ctx, 8, 3, 8, 3, '#333a4f');
-        px(ctx, 10, 8, 1, 1, '#111');
-        px(ctx, 13, 8, 1, 1, '#111');
+        px(ctx, 9, 5, 6, 7, '#fed7aa');
+        px(ctx, 8, 3, 8, 3, '#334155');
+        px(ctx, 10, 8, 1, 1, '#0f172a');
+        px(ctx, 13, 8, 1, 1, '#0f172a');
         px(ctx, 7, 28, 10, 2, 'rgba(0,0,0,0.35)');
         cache[spriteType] = c;
         return c;
@@ -276,20 +294,22 @@ LD.Sprites = (() => {
 
     function drawItemIcon(ctx, item, size = 32) {
         ctx.clearRect(0, 0, size, size);
-        const index = ['sword', 'greatsword', 'axe', 'dagger', 'spear', 'bow', 'staff'].indexOf(item.weaponCat);
-        const icon = item.slot === 'weapon' && index >= 0 ? index :
-            ['healing_potion', 'greater_potion'].includes(item.id) ? 7 : item.id === 'solar_vial' ? 8 : -1;
-        const art = icon >= 0 && LD.Art.frame('hud', 4, 4, icon % 4, Math.floor(icon / 4), size, size);
-        if (art) {
-            ctx.drawImage(art, 0, 0, size, size);
-            return;
+        if (!pixelMode) {
+            const index = ['sword', 'greatsword', 'axe', 'dagger', 'spear', 'bow', 'staff'].indexOf(item.weaponCat);
+            const icon = item.slot === 'weapon' && index >= 0 ? index :
+                ['healing_potion', 'greater_potion'].includes(item.id) ? 7 : item.id === 'solar_vial' ? 8 : -1;
+            const art = icon >= 0 && LD.Art.frame('hud', 4, 4, icon % 4, Math.floor(icon / 4), size, size);
+            if (art) {
+                ctx.drawImage(art, 0, 0, size, size);
+                return;
+            }
         }
         ctx.imageSmoothingEnabled = false;
         const rarity = (LD.RARITIES[item.rarity] || LD.RARITIES.common).color;
-        ctx.fillStyle = 'rgba(20, 24, 38, 0.9)';
+        ctx.fillStyle = '#111827';
         ctx.fillRect(0, 0, size, size);
         ctx.strokeStyle = rarity;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = Math.max(2, size / 16);
         ctx.strokeRect(1, 1, size - 2, size - 2);
 
         const u = size / 16;
@@ -299,30 +319,41 @@ LD.Sprites = (() => {
                 ctx.fillRect(4*u, 3*u, 2*u, 10*u);
                 ctx.fillRect(6*u, 2*u, 3*u, 2*u);
                 ctx.fillRect(6*u, 12*u, 3*u, 2*u);
-                ctx.fillStyle = '#ddd';
+                ctx.fillStyle = '#e2e8f0';
                 ctx.fillRect(9*u, 3*u, 1*u, 10*u);
             } else if (item.weaponCat === 'staff') {
-                ctx.fillStyle = '#8b6a48';
+                ctx.fillStyle = '#92400e';
                 ctx.fillRect(7*u, 5*u, 2*u, 9*u);
                 ctx.fillStyle = rarity;
                 ctx.fillRect(6*u, 2*u, 4*u, 4*u);
             } else if (item.weaponCat === 'axe') {
-                ctx.fillStyle = '#8b6a48';
+                ctx.fillStyle = '#92400e';
                 ctx.fillRect(7*u, 4*u, 2*u, 10*u);
                 ctx.fillStyle = rarity;
                 ctx.fillRect(9*u, 4*u, 4*u, 5*u);
             } else {
-                // sword / greatsword / dagger / spear
                 ctx.fillRect(7*u, 2*u, 2*u, 9*u);
-                ctx.fillStyle = '#f5b942';
+                ctx.fillStyle = '#facc15';
                 ctx.fillRect(5*u, 10*u, 6*u, 2*u);
-                ctx.fillStyle = '#6c4f3d';
+                ctx.fillStyle = '#78350f';
                 ctx.fillRect(7*u, 12*u, 2*u, 2*u);
             }
+        } else if (item.type === 'artifact') {
+            ctx.fillStyle = rarity;
+            ctx.fillRect(5*u, 3*u, 6*u, 10*u);
+            ctx.fillRect(3*u, 5*u, 10*u, 6*u);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(6*u, 6*u, 4*u, 4*u);
+        } else if (item.type === 'lootbox') {
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(3*u, 4*u, 10*u, 8*u);
+            ctx.fillStyle = rarity;
+            ctx.fillRect(3*u, 4*u, 10*u, 2*u);
+            ctx.fillRect(7*u, 6*u, 2*u, 3*u);
         } else if (item.type === 'consumable') {
-            ctx.fillStyle = item.id === 'solar_vial' ? '#f5b942' : '#e95b68';
+            ctx.fillStyle = item.id === 'solar_vial' ? '#facc15' : '#f43f5e';
             ctx.fillRect(5*u, 6*u, 6*u, 7*u);
-            ctx.fillStyle = '#d5e2f2';
+            ctx.fillStyle = '#e2e8f0';
             ctx.fillRect(6*u, 3*u, 4*u, 3*u);
         } else if (item.type === 'material' || item.type === 'quest' || item.type === 'document') {
             ctx.fillStyle = rarity;
@@ -330,13 +361,12 @@ LD.Sprites = (() => {
             ctx.fillStyle = '#fff';
             ctx.fillRect(7*u, 6*u, 2*u, 4*u);
         } else {
-            // Armor / accessory
             ctx.fillStyle = rarity;
             ctx.fillRect(4*u, 4*u, 8*u, 8*u);
-            ctx.fillStyle = '#20263a';
+            ctx.fillStyle = '#1e293b';
             ctx.fillRect(6*u, 6*u, 4*u, 4*u);
         }
     }
 
-    return { getPlayerSprite, getEnemySprite, getBossSprite, getNpcSprite, drawItemIcon };
+    return { setPixelMode, isPixelMode, getPlayerSprite, getEnemySprite, getBossSprite, getNpcSprite, drawItemIcon };
 })();

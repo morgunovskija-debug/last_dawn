@@ -148,9 +148,21 @@ LD.Dialogue = (() => {
             LD.Bosses.applyBossOutcome(act.bossOutcome[0], act.bossOutcome[1]);
         }
         if (act.toast) LD.UI.toast(act.toast);
+        if (act.heal) LD.Player.heal(act.heal);
+        if (act.solar) LD.Player.gainSolar(act.solar);
         if (act.triggerEnding) {
+            let key = act.triggerEnding;
+            if (key === 'evaluate') {
+                const w = LD.World.state;
+                const bosses = ['argos', 'solara', 'nyx', 'solaris_vessel'];
+                const allBossesSpared = bosses.every(b => w.flags[`${b}_outcome`] === 'free');
+                const allBossesKilled = bosses.every(b => w.flags[`${b}_outcome`] === 'kill');
+                if (w.kills === 0 && (w.spares > 0 || allBossesSpared)) key = 'good';
+                else if (w.spares === 0 && (w.kills > 0 || allBossesKilled)) key = 'bad';
+                else key = 'neutral';
+            }
             close();
-            LD.UI.showEnding(act.triggerEnding);
+            LD.UI.showEnding(key);
         }
     }
 

@@ -107,7 +107,8 @@ LD.Player = (() => {
 
     function gainXP(amount) {
         const archiveBonus = 1 + (LD.World.state.hqLevels.archive || 0) * 0.1;
-        p.xp += Math.round(amount * archiveBonus);
+        const prismBonus = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('chrono_xp') ? 1.2 : 1.0;
+        p.xp += Math.round(amount * archiveBonus * prismBonus);
         while (p.xp >= p.xpNext) {
             p.xp -= p.xpNext;
             p.level++;
@@ -299,6 +300,14 @@ LD.Player = (() => {
         const E = LD.Engine;
         if (E.wasPressed('interact')) LD.World.interact();
         if (E.state.mode !== 'playing') return;
+        if (E.wasPressed('talk')) {
+            if (!LD.Bosses.openTalk()) {
+                if (!LD.Enemies.openTalkNearest()) {
+                    LD.UI.toast('No enemy or boss nearby to Talk [T] to.');
+                }
+            }
+            return;
+        }
         if (E.wasPressed('heal')) useQuickPotion();
         if (E.wasPressed('switchWeapon')) LD.Inventory.cycleWeapon();
         if (E.wasPressed('resonator')) castResonator();
