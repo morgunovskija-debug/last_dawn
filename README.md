@@ -1,6 +1,6 @@
 # LAST DAWN — 2D Browser Action RPG
 
-**LAST DAWN** is a modular HTML5 Canvas, CSS3, and ES6+ JavaScript 2D side-scrolling Action RPG featuring generated fantasy backgrounds and character artwork, animated sprites with procedural fallbacks, synthesized Web Audio music & SFX, real-time melee/ranged combat, the Solar Resonator artifact, 5 interconnected regions + Headquarters, 3 major multi-phase bosses with relationship outcomes, quests, equipment, persistent 3-slot `localStorage` saves, and 4+ endings.
+**LAST DAWN** is a modular HTML5 Canvas, CSS3, and ES6+ JavaScript 2D side-scrolling Action RPG featuring generated pixel-art landscapes, animated characters, a shared pixel-art menu/HUD theme, synthesized Web Audio music & SFX, real-time melee/ranged combat, the Solar Resonator artifact, interconnected regions and Headquarters, multi-phase bosses with relationship outcomes, quests, equipment, persistent 3-slot `localStorage` saves, and multiple endings.
 
 Artwork, atlas layouts and original ImageGen prompts: [assets/art/README.md](assets/art/README.md).
 
@@ -60,18 +60,19 @@ initialization order, dependencies and extension rules.
 
 ## Development Checks
 
-The game has no build step or runtime dependencies. Node.js 22+ is only needed
-for the automated checks:
+The game has no build step or runtime dependencies. To run the browser checks,
+use Node.js 22+, installed Chrome and Playwright:
 
 ```bash
-node --test
+npm install --no-save --package-lock=false playwright
+python -m http.server 8000
 ```
 
-The checks validate local HTML resources and script coverage, then run gameplay
-regressions in headless Chrome or Edge with an isolated temporary browser profile.
-They cover movement, jumping, camera tracking, menus, combat, bosses, interaction
-and saves. Set `CHROME_PATH` if Chromium is installed at a custom path; browser
-checks are skipped if no supported browser is found.
+In another terminal, run `node tests/animation.browser.cjs` and
+`node tests/theme.browser.cjs`. They verify distinct animation frames, region and
+boss rendering, pause/resume, generated backgrounds, menu panels, settings,
+dialogue and mobile layouts in headless Chrome. Set `PLAYWRIGHT_PATH` if Playwright
+is installed outside this project. Screenshots go to ignored `test-results/`.
 
 ## Extending the Game
 

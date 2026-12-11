@@ -23,11 +23,37 @@ The previous four actor/object atlases and painted sprite toggle were removed.
 `src/rendering/art.js` loads and caches cells asynchronously. Procedural animated
 characters and simple world objects remain loading/error fallbacks. URLs resolve
 from the script path, supporting direct file opening and deployment subfolders.
-Menu/background illustrations, final-choice art and inventory/HUD icons remain.
-Historical generation prompts are archived in `prompts.json`.
+The environments and every menu now share the same pixel-art palette and edges.
+Exact environment/UI prompts: [pixel-environment-prompts.json](pixel-environment-prompts.json).
+All assets were generated with the built-in `image_gen` tool.
+
+| Asset | Use |
+| --- | --- |
+| `pixel-bg-lab.png` | Abandoned solar laboratory |
+| `pixel-bg-wilds.png` | Aetheris landing and Forgotten Lands |
+| `pixel-bg-desert.png` | Ashen Desert |
+| `pixel-bg-cavern.png` | Underground Kingdom |
+| `pixel-bg-city.png` | Headquarters and City of the Last Light |
+| `pixel-bg-core.png` | Heart of the Sun |
+| `pixel-main-menu.png` | Title screen, with live HTML title and buttons |
+| `pixel-panel-frame.png` | Nine-slice frame shared by menus, dialogue and HUD |
+| `pixel-solaris-decision.png` | Final-choice dialogue portrait |
+| `pixel-hud-icons.png` | 4 × 4 weapon, potion, ability and currency icons |
+
+Landscapes render through cached 640 × 360 buffers with nearest-neighbor scaling,
+camera parallax and square motes driven by simulation time. The six landscapes
+cover all eight regions. Map cards and menu headings reuse their region artwork.
+`src/ui/pixel-theme.css` skins all panels, custom puzzles/mercy windows, dialogue,
+cutscenes, death/ending screens and the HUD. Local VT323 font and its SIL Open
+Font License are in `assets/fonts/`; credits include attribution. No external
+font or image request is required at runtime. Historical prompts remain archived
+in `prompts.json`; replaced artwork is removed from the runtime and repository.
 
 For browser validation, start `python -m http.server 8000`, install Playwright,
 then run `node tests/animation.browser.cjs`. Set `PLAYWRIGHT_PATH` to its package
 directory if installed outside the project. Chrome must be installed. The check
 verifies distinct animation frames, every region and boss rendering, settings,
 pause/resume and browser errors. Screenshot: `test-results/pixel-game.png`.
+Run `node tests/theme.browser.cjs` to check all six backgrounds, twelve panels,
+settings input, map thumbnails, final dialogue, death/ending screens and mobile
+layouts. Review screenshots are written to the ignored `test-results/` folder.
