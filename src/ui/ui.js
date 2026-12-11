@@ -75,6 +75,15 @@ LD.UI = (() => {
         document.getElementById('hudCorrFill').style.width = `${w.corruption}%`;
         document.getElementById('hudCorrText').textContent = `${w.corruption}%`;
         document.getElementById('hudShards').textContent = LD.Inventory.shards;
+        const combatStatus = document.getElementById('combatStatus');
+        combatStatus.textContent = p.charging ? `CHARGING ${Math.round(Math.min(1, p.chargeTime / 0.45) * 100)}% — release K`
+            : p.riposteTimer > 0 ? 'PARRY WINDOW — press J to riposte' : p.comboDisplayTimer > 0 ? p.comboName
+            : p.resonantTimer > 0 ? 'RESONANT EDGE READY — press J' : '';
+        const buddies = LD.World.state.companions.filter(id => LD.COMPANION_INFO[id]);
+        document.getElementById('companionStatus').textContent = buddies.map(id => {
+            const info = LD.COMPANION_INFO[id], cooldown = LD.Companions.entry(id).cooldown;
+            return `[${info.key}] ${info.name} ${cooldown > 0 ? Math.ceil(cooldown) + 's' : 'READY'}`;
+        }).join(' · ') + (buddies.length ? '  [O] Bond · [N] Bestiary' : '[O] Companions · [N] Bestiary');
         const daysEl = document.getElementById('hudDays');
         if (daysEl) daysEl.textContent = `${w.dayRemaining}d Left · ★${w.spares} ✕${w.kills}`;
 
@@ -191,6 +200,8 @@ LD.UI = (() => {
         { id: 'crafting',  label: 'Crafting' },
         { id: 'character', label: 'Character & Skills' },
         { id: 'map',       label: 'World Map' },
+        { id: 'bestiary',  label: 'Bestiary' },
+        { id: 'companions', label: 'Companions' },
         { id: 'quests',    label: 'Quests & Lore' },
         { id: 'hq',        label: 'Headquarters' },
         { id: 'saveload',  label: 'Save / Load' },
@@ -227,6 +238,8 @@ LD.UI = (() => {
             crafting: ['Solar Forge', 'Shape salvaged fragments into something greater.', 'heart_of_sun'],
             character: ['The Wanderer', 'Equipment, abilities and the path you choose.', 'aetheris_landing'],
             map: ['Atlas of Aetheris', 'Follow the last light. Return to places you have discovered.', 'forgotten_lands'],
+            bestiary: ['Field Journal', 'Creatures, weaknesses, recovered runes and hidden relics.', 'underground_kingdom'],
+            companions: ['Friends of the Dawn', 'Grow your bond. Share stories. Call for help with V / B.', 'hq'],
             quests: ['Chronicle', 'Promises to keep. Secrets waiting in the ruins.', 'underground_kingdom'],
             hq: ['Headquarters', 'A refuge for every friend you bring home.', 'hq'],
             saveload: ['Waystones', 'Preserve your journey beneath the fading sun.', 'city_last_light'],
@@ -247,6 +260,8 @@ LD.UI = (() => {
         else if (panel === 'crafting') renderCrafting();
         else if (panel === 'character') renderCharacter();
         else if (panel === 'map') renderMap();
+        else if (panel === 'bestiary') LD.ExplorationUI.renderBestiary(modalBody);
+        else if (panel === 'companions') LD.ExplorationUI.renderCompanions(modalBody);
         else if (panel === 'quests') renderQuests();
         else if (panel === 'hq') renderHQ();
         else if (panel === 'saveload' || panel === 'menu_load') renderSaveLoad(panel === 'menu_load');
@@ -424,30 +439,7 @@ LD.UI = (() => {
     }
 
     function renderMap() {
-        const w = LD.World.state;
-        const grid = document.createElement('div');
-        grid.className = 'grid-3';
-
-        for (const regId of Object.keys(LD.REGIONS)) {
-            const reg = LD.REGIONS[regId];
-            const unlocked = w.unlockedRegions.includes(regId);
-            const current = w.currentRegionId === regId;
-            const card = document.createElement('div');
-            card.className = `card map-card${unlocked ? '' : ' locked'}${current ? ' current' : ''}`;
-            card.innerHTML = `
-                <img class="map-preview" src="${LD.Art.backgroundUrl(regId)}" alt="" loading="lazy" />
-                <h4>${reg.name}</h4>
-                <p class="small-note">${reg.subtitle}</p>
-                <p class="small-note">Status: <b style="color:${current ? '#54d68c' : (unlocked ? '#f5b942' : '#888')}">${current ? 'Current Location' : (unlocked ? 'Discovered' : 'Locked')}</b></p>
-                <button class="btn btn-small btn-primary" ${(!unlocked || current || LD.Bosses.active) ? 'disabled' : ''}>${current ? 'Here' : 'Fast Travel'}</button>
-            `;
-            card.querySelector('button').onclick = () => {
-                closeModal();
-                LD.World.loadRegion(regId);
-            };
-            grid.appendChild(card);
-        }
-        modalBody.appendChild(grid);
+        LD.ExplorationUI.renderMap(modalBody);
     }
 
     function renderQuests() {
@@ -501,6 +493,13 @@ LD.UI = (() => {
 
         wrap.appendChild(qCol);
         wrap.appendChild(loreCol);
+        for (const quest of activeList) {
+            const button = document.createElement('button');button.className = 'btn btn-small quest-track';
+            const tracked = LD.Journal.state().trackedQuest === quest.id;
+            button.textContent = (tracked ? 'Stop tracking: ' : 'Track on map: ') + (LD.QUESTS[quest.id]?.title || quest.id);
+            button.setAttribute('aria-pressed', String(tracked));
+            button.onclick = () => {LD.Journal.track(tracked ? null : quest.id);openPanel('quests');};qCol.appendChild(button);
+        }
         modalBody.appendChild(wrap);
     }
 
@@ -618,6 +617,10 @@ LD.UI = (() => {
                 <input id="chkMute" type="checkbox" ${s.muted ? 'checked' : ''} />
             </div>
             <h4 style="margin-top:16px">Key Controls</h4>
+            <div class="stat-line"><span>Companions / Bestiary</span><span>O / N</span></div>
+            <div class="stat-line"><span>Pip Mend / Bzz-7 Scan</span><span>V / B</span></div>
+            <div class="stat-line"><span>Charge / Riposte / Resonant Edge</span><span>Hold K / Parry then J / Q then J</span></div>
+            <div class="stat-line"><span>Dawn Cleave combo</span><span>J, J, K (within 2 seconds)</span></div>
             <div class="stat-line"><span>Move Left / Right</span><span>A / D (or Arrow Keys)</span></div>
             <div class="stat-line"><span>Jump / Variable Jump</span><span>SPACE</span></div>
             <div class="stat-line"><span>Dodge (Invulnerability)</span><span>SHIFT</span></div>

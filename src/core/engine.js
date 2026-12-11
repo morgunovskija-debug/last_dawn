@@ -31,12 +31,16 @@ LD.Engine = (() => {
         interact: 'KeyE',
         talk: 'KeyT',
         block: 'KeyF',
+        pip: 'KeyV',
+        bzz7: 'KeyB',
         heal: 'KeyH',
         switchWeapon: 'KeyR',
         inventory: 'KeyI',
         character: 'KeyC',
         map: 'KeyM',
         quests: 'Tab',
+        bestiary: 'KeyN',
+        companions: 'KeyO',
         pause: 'Escape'
     };
 
@@ -114,6 +118,8 @@ LD.Engine = (() => {
         else if (code === bindings.character) LD.UI.togglePanel('character');
         else if (code === bindings.map) LD.UI.togglePanel('map');
         else if (code === bindings.quests) LD.UI.togglePanel('quests');
+        else if (code === bindings.bestiary) LD.UI.togglePanel('bestiary');
+        else if (code === bindings.companions) LD.UI.togglePanel('companions');
         else if (state.mode === 'playing') {
             if (code.startsWith('Digit')) {
                 const n = parseInt(code.replace('Digit', ''), 10);
@@ -209,23 +215,27 @@ LD.Engine = (() => {
                 if (pr.pierce && region && region.mechanisms) {
                     for (const m of region.mechanisms) {
                         const position = LD.World.getObjectBounds(m, 'mechanism');
-                        if (Math.hypot(pr.x - position.x, pr.y - position.y) < 34) {
+                        if (!pr.activatedTargets?.has(m.id) && Math.hypot(pr.x - position.x, pr.y - position.y) < 34) {
+                            (pr.activatedTargets ||= new Set()).add(m.id);
                             LD.World.activateMechanism(m);
                         }
                     }
                 }
                 for (const en of LD.Enemies.list) {
                     if (en.dead || en.spared) continue;
+                    if (pr.hitTargets?.has(en)) continue;
                     if (rectOverlap(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, en.x, en.y, en.w, en.h)) {
-                        LD.Combat.damageEnemy(en, pr.dmg, pr.vx >= 0 ? 1 : -1, pr.isCrit, pr.burn);
+                        LD.Combat.damageEnemy(en, pr.dmg, pr.vx >= 0 ? 1 : -1, pr.isCrit, pr.burn, 150, pr.damageKind || 'pierce');
+                        (pr.hitTargets ||= new Set()).add(en);
                         if (!pr.pierce) hit = true;
                         break;
                     }
                 }
                 if (!hit && LD.Bosses.active && !LD.Bosses.active.dead) {
                     const b = LD.Bosses.active;
-                    if (rectOverlap(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, b.x, b.y, b.w, b.h)) {
+                    if (!pr.hitTargets?.has(b) && rectOverlap(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, b.x, b.y, b.w, b.h)) {
                         LD.Bosses.damage(pr.dmg, pr.isCrit);
+                        (pr.hitTargets ||= new Set()).add(b);
                         if (!pr.pierce) hit = true;
                     }
                 }
@@ -320,6 +330,7 @@ LD.Engine = (() => {
         const sy = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeMag * 2 : 0;
 
         LD.World.renderBackground(ctx, state.camera, w, h);
+        LD.Weather.render(ctx, state.camera, w, h);
 
         ctx.save();
         ctx.translate(Math.round(-state.camera.x + sx), Math.round(-state.camera.y + sy));

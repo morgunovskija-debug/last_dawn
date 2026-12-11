@@ -244,6 +244,38 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 }
 
 /* Generated crystal weights and memory medallions. Values remain live text. */
+.combat-readout { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); color: #ffe29b; background: #0a142bd9; font-size: 19px; padding: 4px 10px; border-left: 3px solid #ffd074; text-align: center; pointer-events: none; }
+.combat-readout:empty { display: none; }
+.companion-status { position: absolute; right: 24px; top: 202px; max-width: 350px; color: #a6d8db; font-size: 15px; text-align: right; background: #0a1528d9; padding: 4px 7px; }
+.map-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.map-filters [aria-pressed='false'] { opacity: 0.55; }
+.regional-atlas { margin-bottom: 18px; }
+.region-map { position: relative; width: 100%; height: 260px; background-size: cover; background-position: center; border: 2px solid #536c8b; overflow: hidden; }
+.map-platform { position: absolute; height: 4px; background: #658f99; box-shadow: 0 3px #121e34; }
+.map-marker { position: absolute; width: 26px; height: 26px; transform: translate(-50%, -100%); display: grid; place-items: center; padding: 0; background: #10233b; border: 2px solid #64c9d6; color: #eaf6ff; font: 20px var(--pixel-font); cursor: pointer; z-index: 2; }
+.marker-quest { color: #ffe4a6; border-color: #ffd16a; background: #624527; z-index: 4; transform: translate(-50%, -190%); }
+.marker-chest { color: #ffcd70; border-color: #c79047; }
+.marker-mechanism { color: #bb9ef1; border-color: #9d85c7; }
+.map-marker.complete { opacity: 0.5; background: #21533e; border-color: #8bdfaf; }
+.map-marker.unvisited { border-style: dashed; color: #bac8d7; background: #18243a; }
+.marker-player { color: #fff; border-color: #fff; background: #ac4b63; pointer-events: none; z-index: 5; }
+.map-marker-detail { min-height: 44px; }
+.map-card .btn { margin: 4px 6px 0 0; }
+.journal-portrait { width: 96px; height: 96px; image-rendering: pixelated; display: block; margin: 0 auto 12px; background: #0b1426; border: 2px solid #5c7794; }
+.creature-entry h4 { text-align: center; }
+.weakness-note { color: #8ce1dc; font-size: 18px; line-height: 1.3; }
+.journal-collection input[type='search'] { width: 100%; margin-bottom: 16px; padding: 9px 12px; border: 2px solid #5d7596; background: #0e1b31; color: #f4e9ce; font-size: 20px; }
+.collection-sections { margin-top: 18px; }
+.quest-track { display: block; margin-top: 8px; max-width: 100%; white-space: normal; text-align: left; }
+@media (max-width: 640px) {
+    .companion-status { top: 158px; right: 12px; font-size: 11px; max-width: 148px; }
+    .combat-readout { bottom: 148px; max-width: 90%; font-size: 16px; }
+    .region-map { height: 220px; }
+    .map-filters .btn { font-size: 16px; padding: 4px 7px; }
+    .map-marker { width: 23px; height: 23px; font-size: 18px; }
+    .regional-atlas { padding: 9px; }
+}
+
 .puzzle-object-icon {
     display: block;
     width: 96px;

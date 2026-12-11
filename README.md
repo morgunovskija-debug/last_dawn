@@ -4,6 +4,12 @@
 
 Artwork, atlas layouts and original ImageGen prompts: [assets/art/README.md](assets/art/README.md).
 
+The regional map now tracks objectives and discoveries. Encountered creatures
+populate a searchable Bestiary; Pip and Bzz-7 gain bond levels, assist abilities
+and personal quests. Regions have animated weather, and combat includes enemy
+weaknesses, charged strikes, resonant combos and parry ripostes.
+See [the feature and control guide](docs/features.md).
+
 ## How to Run
 
 ### Option 1 — Open Directly
@@ -24,6 +30,7 @@ Then visit `http://localhost:8000`.
 | `SHIFT` | Dodge (grants temporary invulnerability) |
 | `J` | Light Attack (3-hit combo / Air Attack) |
 | `K` | Heavy Attack |
+| Hold `K`, release | Charged strike (at least 0.45 seconds); quick release for a heavy attack |
 | `L` | Weapon Special Ability |
 | `F` | Block & Timed Parry |
 | `Q` | Cast Solar Resonator Ability |
@@ -35,6 +42,8 @@ Then visit `http://localhost:8000`.
 | `I` | Inventory |
 | `C` | Character Equipment, Stats & Skill Tree |
 | `M` | World Map & Fast Travel |
+| `N` / `O` | Bestiary & Collections / Companions |
+| `V` / `B` | Pip's healing ward / Bzz-7's weakness scan |
 | `TAB` | Quest Journal & Architect Archives |
 | `ESC` | Pause Menu / Close Overlay |
 
@@ -68,6 +77,8 @@ npm install --no-save --package-lock=false playwright
 node tests/animation.browser.cjs
 node tests/theme.browser.cjs
 node tests/gameplay.browser.cjs
+node tests/puzzles.browser.cjs
+node tests/features.browser.cjs
 ```
 
 Each check starts and stops an isolated local server and Chrome profile.

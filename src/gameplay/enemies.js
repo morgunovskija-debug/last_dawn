@@ -117,64 +117,17 @@ LD.Enemies = (() => {
             const dy = (p.y + p.h / 2) - (en.y + en.h / 2);
             const dist = Math.hypot(dx, dy);
 
-            if (en.hurtTimer <= 0) {
-                if (en.behavior === 'timid') {
-                    en.facing = dx >= 0 ? 1 : -1;
-                    en.vx = Math.sin(en.animTime * 1.4) * 24;
-                    if (dist < 75 && en.mercy < 100) {
-                        en.attackTimer -= dt;
-                        if (en.attackTimer <= 0) {
-                            en.attackTimer = 2.6;
-                            // Weak playful bump only if player stands right on top of them
-                            if (Math.abs(dx) < 34 && Math.abs(dy) < 40) {
-                                p.takeDamage(en.dmg, en.facing);
-                            }
-                        }
+            if (!en.isStarterDuo) {
+                LD.EnemyTactics.update(en, dt, p, reg);
+            } else if (en.hurtTimer <= 0) {
+                en.facing = dx >= 0 ? 1 : -1;
+                en.vx = Math.sin(en.animTime * 1.4) * 24;
+                if (dist < 75 && en.mercy < 100) {
+                    en.attackTimer -= dt;
+                    if (en.attackTimer <= 0) {
+                        en.attackTimer = 2.6;
+                        if (Math.abs(dx) < 34 && Math.abs(dy) < 40) p.takeDamage(en.dmg, en.facing);
                     }
-                } else if (dist < en.detect) {
-                    en.facing = dx >= 0 ? 1 : -1;
-                    en.shielded = (en.behavior === 'shield_melee' || en.behavior === 'elite') && en.windupTimer <= 0 && dist > 90 && Math.sin(en.animTime * 2) > 0.35;
-
-                    if (en.behavior === 'ranged_fly' || en.behavior === 'ranged_heavy') {
-                        if (dist > 220) en.vx = en.facing * en.spd;
-                        else if (dist < 130) en.vx = -en.facing * en.spd * 0.7;
-                        else en.vx = 0;
-
-                        en.attackTimer -= dt;
-                        if (en.attackTimer <= 0) {
-                            en.attackTimer = 2.1;
-                            const ang = Math.atan2(dy, dx);
-                            LD.Engine.spawnProjectile({
-                                x: en.x + en.w / 2, y: en.y + en.h * 0.4,
-                                vx: Math.cos(ang) * 300, vy: Math.sin(ang) * 300,
-                                r: 6, dmg: en.dmg, team: 'enemy', life: 2.2,
-                                color: en.type === 'void_harbinger' ? '#a76df2' : '#ff6438'
-                            });
-                        }
-                    } else {
-                        if (Math.abs(dx) > 42) {
-                            en.vx = en.facing * (en.behavior === 'ambush' && dist < 180 ? en.spd * 1.3 : en.spd);
-                        } else {
-                            en.vx = 0;
-                            en.attackTimer -= dt;
-                            if (en.attackTimer <= 0 && en.windupTimer <= 0) {
-                                en.windupTimer = 0.38;
-                            }
-                        }
-
-                        if (en.windupTimer > 0) {
-                            en.windupTimer -= dt;
-                            if (en.windupTimer <= 0) {
-                                en.attackTimer = 1.3;
-                                if (Math.abs(dx) < 62 && Math.abs(dy) < 56) {
-                                    p.takeDamage(en.dmg, en.facing);
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    en.vx = Math.sin(en.animTime * 0.8) * en.spd * 0.35;
-                    if (Math.abs(en.vx) > 5) en.facing = en.vx > 0 ? 1 : -1;
                 }
             }
 
@@ -267,6 +220,8 @@ LD.Enemies = (() => {
     function spare(en) {
         if (en.dead || en.spared) return;
         en.spared = true;
+        LD.Journal.record(en.type, 'spare');
+        LD.Companions.gainXP(16);
         LD.Audio.playSFX('mercy');
         LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#facc15', 18, 170);
         LD.Engine.spawnText(en.x + en.w / 2, en.y - 16, 'SPARED!', '#facc15', 16);
@@ -286,11 +241,14 @@ LD.Enemies = (() => {
         if (LD.World.state.currentRegionId === 'city_last_light') {
             LD.Quests.incrementObjective('q_evacuation', 'slay_city');
         }
+        LD.Companions.refreshQuests();
     }
 
     function kill(en) {
         if (en.dead || en.spared) return;
         en.dead = true;
+        LD.Journal.record(en.type, 'kill');
+        LD.Companions.gainXP(10);
         LD.World.recordKill();
         LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#ff6b6b', 16, 170);
         LD.Player.gainXP(en.xp);
@@ -345,6 +303,7 @@ LD.Enemies = (() => {
             }
 
             // HP + Mercy micro-bars
+            LD.EnemyTactics.renderWarning(ctx, en);
             ctx.fillStyle = 'rgba(0,0,0,0.7)';
             ctx.fillRect(en.x, en.y - 11, en.w, 7);
             ctx.fillStyle = '#e95b68';
@@ -355,6 +314,7 @@ LD.Enemies = (() => {
     }
 
     return {
+        get catalogue() { return TEMPLATES; },
         get list() { return list; },
         spawnForRegion,
         update,

@@ -11,6 +11,8 @@ LD.World = (() => {
         },
         allyTrust: { argos: 50, solara: 50, nyx: 50 },
         companions: [],
+        companionProgress: {},
+        journal: LD.Journal.fresh(),
         kills: 0,
         spares: 0,
         puzzlesSolved: 0,
@@ -37,6 +39,8 @@ LD.World = (() => {
         state.hqLevels = { workshop: 0, research: 0, training: 0, medical: 0, reactor: 0, archive: 0, defenses: 0 };
         state.allyTrust = { argos: 50, solara: 50, nyx: 50 };
         state.companions = [];
+        state.companionProgress = {};
+        state.journal = LD.Journal.fresh();
         state.kills = 0;
         state.spares = 0;
         state.puzzlesSolved = 0;
@@ -58,7 +62,10 @@ LD.World = (() => {
     }
 
     function recruitCompanion(id) {
-        if (!state.companions.includes(id)) state.companions.push(id);
+        if (!state.companions.includes(id)) {
+            state.companions.push(id);
+            LD.Companions.recruit(id);
+        }
     }
 
     function recalcCorruption() {
@@ -134,14 +141,14 @@ LD.World = (() => {
         return surfaces.reduce((best, platform) => Math.abs(platform.y - referenceY) < Math.abs(best - referenceY) ? platform.y : best, region.groundY);
     }
 
-    function getObjectBounds(object, kind) {
+    function getObjectBounds(object, kind, region = state.region) {
         const size = kind === 'mechanism' ? [64, 80] : kind === 'chest' ? [52, 52]
             : kind === 'station' ? [88, 88] : kind === 'npc'
             ? (['argos_npc', 'solara_npc', 'nyx_npc'].includes(object.sprite) ? [144, 144]
                 : ['pip_npc', 'bzz7_npc'].includes(object.sprite) ? [48, 48] : [64, 64])
             : object.type === 'portal' ? [96, 96] : [72, 72];
         const offset = { mechanism: 58, chest: 34, station: 52, npc: 64 }[kind] ?? 54;
-        const baseline = surfaceY(object.x, object.y + offset);
+        const baseline = surfaceY(object.x, object.y + offset, region);
         return { x: object.x, y: baseline - size[1] / 2, baseline, width: size[0], height: size[1] };
     }
 
@@ -194,6 +201,7 @@ LD.World = (() => {
     function interact() {
         const target = getNearestInteractable();
         if (!target) return false;
+        LD.Journal.reveal(target.data.id);
         LD.Player.interactTimer = 0.25;
 
         if (target.kind === 'npc') {
@@ -291,6 +299,7 @@ LD.World = (() => {
         if (state.activatedMechanisms.includes(m.id)) return;
         state.activatedMechanisms.push(m.id);
         state.puzzlesSolved++;
+        LD.Companions.gainXP(20);
         if (m.flag) state.flags[m.flag] = true;
         if (m.rewardItem) LD.Inventory.add(m.rewardItem, 1);
         if (m.rewardShards) LD.Inventory.addShards(m.rewardShards);
@@ -309,6 +318,7 @@ LD.World = (() => {
             LD.Quests.completeObjective('q_nyx_truth', 'find_cipher');
         }
         LD.UI.toast(`Puzzle Solved: ${m.puzzleTitle || m.label}! (+55 XP)`);
+        LD.Companions.refreshQuests();
     }
 
     function update(dt) {
@@ -323,20 +333,6 @@ LD.World = (() => {
             const py = cam.y + Math.random() * cam.h * 0.6;
             const col = state.corruption > 55 ? '#ff5454' : reg.palette.accent;
             LD.Engine.spawnParticle(px, py, -22 - state.corruption * 0.3, 24, col, 3, 1.4, 0);
-        }
-
-        // Companion passive buffs (Pip heals +1 HP, Bzz-7 restores +2 Solar every 4s)
-        if (state.companions.length > 0 && !LD.Player.dead) {
-            state.companionTick += dt;
-            if (state.companionTick >= 4.0) {
-                state.companionTick = 0;
-                if (state.companions.includes('pip') && LD.Player.hp < LD.Player.maxHp) {
-                    LD.Player.hp = Math.min(LD.Player.maxHp, LD.Player.hp + 2);
-                }
-                if (state.companions.includes('bzz7')) {
-                    LD.Player.gainSolar(3);
-                }
-            }
         }
 
         // Boss trigger check
@@ -381,6 +377,8 @@ LD.World = (() => {
         }
 
         state.nearbyInteractable = getNearestInteractable();
+        LD.Journal.update();
+        LD.Companions.update(dt);
         LD.UI.setInteractPrompt(state.nearbyInteractable ? state.nearbyInteractable.label : null);
     }
 
@@ -644,6 +642,7 @@ LD.World = (() => {
         });
 
         // Ground Loot
+        LD.Weather.vegetation(ctx, cam);
         for (const l of state.groundLoot) {
             const bob = Math.sin(time * 4 + l.x) * 3;
             ctx.fillStyle = l.itemId ? '#60a5fa' : '#facc15';

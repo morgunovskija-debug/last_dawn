@@ -35,6 +35,8 @@ LD.Player = (() => {
         absorbTimer: 0,
         shieldTimer: 0,
         dead: false,
+        charging: false, chargeTime: 0, riposteTimer: 0, resonantTimer: 0,
+        attackChain: [], comboName: '', comboDisplayTimer: 0,
 
         // Base & Computed Stats
         level: 1,
@@ -54,6 +56,7 @@ LD.Player = (() => {
     };
 
     function resetMotion() {
+        p.charging = false; p.chargeTime = 0; p.attackChain = []; p.comboName = '';
         p.vx = 0; p.vy = 0;
         p.onGround = false;
         p.blocking = false;
@@ -183,6 +186,7 @@ LD.Player = (() => {
         }
         p.solar -= cost;
         p.resonatorTimer = 0.32;
+        p.resonantTimer = 1.6;
         LD.Audio.playSFX('solar');
 
         if (ab.id === 'solar_burst') {
@@ -221,6 +225,7 @@ LD.Player = (() => {
                 dmg: Math.round(p.atk * 1.9),
                 team: 'player',
                 pierce: true,
+                damageKind: 'solar',
                 burn: true,
                 life: 1.0,
                 color: '#fff3b0'
@@ -239,6 +244,9 @@ LD.Player = (() => {
             LD.Engine.spawnText(p.x + p.w / 2, p.y - 16, 'PARRY!', '#fff3b0', 16);
             p.gainSolar(15);
             p.stamina = Math.min(p.maxStamina, p.stamina + 20);
+            p.riposteTimer = 1.2;
+            p.charging = false;
+            LD.Engine.spawnText(p.x + p.w / 2, p.y - 30, 'J: RIPOSTE', '#76dfeb', 14);
             return;
         }
 
@@ -293,6 +301,9 @@ LD.Player = (() => {
         if (p.resonatorTimer > 0) p.resonatorTimer -= dt;
         if (p.absorbTimer > 0) p.absorbTimer -= dt;
         if (p.shieldTimer > 0) p.shieldTimer -= dt;
+        if (p.riposteTimer > 0) p.riposteTimer -= dt;
+        if (p.resonantTimer > 0) p.resonantTimer -= dt;
+        if (p.comboDisplayTimer > 0) p.comboDisplayTimer -= dt;
         if (p.comboResetTimer > 0) {
             p.comboResetTimer -= dt;
             if (p.comboResetTimer <= 0) p.comboStep = 0;
@@ -313,10 +324,12 @@ LD.Player = (() => {
         if (E.wasPressed('heal')) useQuickPotion();
         if (E.wasPressed('switchWeapon')) LD.Inventory.cycleWeapon();
         if (E.wasPressed('resonator')) castResonator();
+        if (E.wasPressed('pip')) LD.Companions.assist('pip');
+        if (E.wasPressed('bzz7')) LD.Companions.assist('bzz7');
 
         // Block & Parry
         const wasBlocking = p.blocking;
-        p.blocking = E.isDown('block') && p.dodgeTimer <= 0 && !p.attackState && p.stamina > 5;
+        p.blocking = E.isDown('block') && p.dodgeTimer <= 0 && !p.attackState && !p.charging && p.stamina > 5;
         if (p.blocking && !wasBlocking) p.parryWindow = 0.22;
 
         // Dodge
@@ -326,17 +339,19 @@ LD.Player = (() => {
             p.dodgeCooldown = 0.45;
             p.invulnTimer = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('shadow_evade') ? 0.38 : 0.28;
             p.attackState = null;
+            p.charging = false;
             p.vx = p.facing * 520;
             LD.Audio.playSFX('dodge');
             LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#9aa3bd', 6, 90);
         }
 
         // Attacks
-        if (!p.attackState && p.dodgeTimer <= 0 && !p.blocking) {
+        if (!p.attackState && !p.charging && p.dodgeTimer <= 0 && !p.blocking) {
             if (E.wasPressed('light')) LD.Combat.startAttack(p.onGround ? 'light' : 'air');
-            else if (E.wasPressed('heavy')) LD.Combat.startAttack('heavy');
+            else if (E.wasPressed('heavy')) LD.Combat.startCharge();
             else if (E.wasPressed('special')) LD.Combat.startAttack('special');
         }
+        LD.Combat.updateCharge(dt);
         if (p.attackState) {
             LD.Combat.updatePlayerAttack(dt);
         }
@@ -345,7 +360,7 @@ LD.Player = (() => {
         if (p.dodgeTimer <= 0 && p.hurtTimer <= 0) {
             const moveDir = (E.isDown('right') ? 1 : 0) - (E.isDown('left') ? 1 : 0);
             if (moveDir !== 0 && !p.attackState) p.facing = moveDir;
-            const targetVx = moveDir * (p.blocking ? p.speed * 0.45 : (p.attackState ? p.speed * 0.35 : p.speed));
+            const targetVx = moveDir * (p.charging ? p.speed * 0.2 : p.blocking ? p.speed * 0.45 : (p.attackState ? p.speed * 0.35 : p.speed));
             const accel = p.onGround ? 2100 : 1400;
             if (p.vx < targetVx) p.vx = Math.min(targetVx, p.vx + accel * dt);
             else if (p.vx > targetVx) p.vx = Math.max(targetVx, p.vx - accel * dt);
@@ -431,8 +446,8 @@ LD.Player = (() => {
         if (p.resonatorTimer > 0) return 'resonator';
         if (p.dodgeTimer > 0) return 'dodge';
         if (p.blocking) return 'block';
-        if (p.attackState === 'light' || p.attackState === 'special') return 'attack_light';
-        if (p.attackState === 'heavy') return 'attack_heavy';
+        if (p.attackState === 'light' || p.attackState === 'special' || p.attackState === 'riposte') return 'attack_light';
+        if (p.attackState === 'heavy' || p.attackState === 'charged' || p.charging) return 'attack_heavy';
         if (p.attackState === 'air') return 'attack_air';
         if (!p.onGround) return p.vy < 0 ? 'jump' : 'fall';
         if (Math.abs(p.vx) > 25) return 'run';
@@ -447,7 +462,7 @@ LD.Player = (() => {
             : p.attackState
             ? Math.min(3, Math.floor((1 - p.attackTimer / p.attackDuration) * 4))
             : Math.floor(p.animTime * (pose === 'run' ? 12 : 5)) % 4;
-        const spr = LD.Sprites.getPlayerSprite(pose, step);
+        const spr = LD.Sprites.getPlayerSprite(pose, p.charging ? Math.min(1, Math.floor(p.chargeTime * 3)) : step);
 
         ctx.save();
         if (p.invulnTimer > 0 && Math.floor(p.animTime * 20) % 2 === 0) {
@@ -476,6 +491,11 @@ LD.Player = (() => {
         ctx.restore();
 
         // Active Solar Shield / Absorption aura
+        if (p.charging || p.riposteTimer > 0) {
+            ctx.fillStyle = '#0b1528';ctx.fillRect(p.x - 8, p.y - 12, 48, 5);
+            ctx.fillStyle = p.riposteTimer > 0 ? '#7ae3e9' : p.chargeTime >= 0.45 ? '#ffdc7f' : '#ba8a4c';
+            ctx.fillRect(p.x - 8, p.y - 12, 48 * (p.charging ? Math.min(1, p.chargeTime / 0.45) : p.riposteTimer / 1.2), 5);
+        }
         if (p.shieldTimer > 0) {
             ctx.strokeStyle = 'rgba(245, 185, 66, 0.75)';
             ctx.lineWidth = 2;

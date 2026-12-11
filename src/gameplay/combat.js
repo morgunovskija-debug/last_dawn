@@ -12,8 +12,10 @@ LD.Combat = (() => {
 
     function startAttack(mode) {
         const p = LD.Player;
+        if (p.dead || p.attackState) return false;
+        if (mode === 'light' && p.riposteTimer > 0) { mode = 'riposte'; p.riposteTimer = 0; }
         const cat = getWeaponCategory();
-        const stamCost = mode === 'heavy' ? cat.stam * 1.6 : (mode === 'special' ? cat.stam * 1.8 : cat.stam);
+        const stamCost = mode === 'charged' ? cat.stam * 2 : mode === 'heavy' ? cat.stam * 1.6 : (mode === 'special' ? cat.stam * 1.8 : cat.stam);
         if (p.stamina < stamCost) {
             LD.Engine.spawnText(p.x + p.w / 2, p.y - 10, 'Low Stamina', '#9aa3bd', 12);
             return;
@@ -27,9 +29,18 @@ LD.Combat = (() => {
         if (mode === 'special') p.solar -= 14;
 
         p.attackState = mode;
+        p.charging = false;
         p.attackHitDone = false;
-        p.attackDuration = mode === 'heavy' ? cat.heavyTime : (mode === 'special' ? cat.heavyTime * 0.85 : cat.speed);
+        p.attackDuration = mode === 'charged' ? cat.heavyTime * 1.1 : mode === 'heavy' ? cat.heavyTime : (mode === 'special' ? cat.heavyTime * 0.85 : cat.speed);
         p.attackTimer = p.attackDuration;
+        p.attackKind = mode === 'riposte' ? 'parry' : ['heavy', 'charged'].includes(mode) ? 'heavy' : mode === 'air' ? 'air'
+            : p.resonantTimer > 0 ? 'resonant' : ['bow', 'spear'].includes(getWeaponItem().weaponCat) ? 'pierce' : getWeaponItem().weaponCat === 'staff' ? 'solar' : 'physical';
+        p.comboName = mode === 'riposte' ? 'PARRY RIPOSTE' : mode === 'charged' ? 'CHARGED STRIKE' : '';
+        if (p.attackKind === 'resonant') { p.resonantTimer = 0; p.comboName = 'RESONANT EDGE'; }
+        if (p.animTime - (p.lastChainTime || 0) > 2) p.attackChain = [];
+        p.attackChain = [...(p.attackChain || []), mode].slice(-3);p.lastChainTime = p.animTime;
+        if (p.attackChain[0] === 'light' && p.attackChain[1] === 'light' && ['heavy', 'charged'].includes(mode)) p.comboName = 'DAWN CLEAVE';
+        if (p.comboName) { p.comboDisplayTimer = 1.5; LD.Engine.spawnText(p.x + p.w / 2, p.y - 20, p.comboName, '#ffe09b', 14); }
 
         if (mode === 'light') {
             p.comboStep = (p.comboStep % 3) + 1;
@@ -39,6 +50,23 @@ LD.Combat = (() => {
         }
 
         LD.Audio.playSFX(cat.style === 'projectile' || cat.style === 'orb' ? 'bow' : (mode === 'heavy' ? 'heavy' : 'swing'));
+        return true;
+    }
+
+    function startCharge() {
+        const p = LD.Player;
+        if (p.charging || p.attackState || p.dead || p.stamina < getWeaponCategory().stam * 1.6) return false;
+        p.charging = true; p.chargeTime = 0; return true;
+    }
+    function updateCharge(dt) {
+        const p = LD.Player;
+        if (!p.charging) return;
+        if (p.hurtTimer > 0 || p.dodgeTimer > 0 || p.dead) { p.charging = false; return; }
+        p.chargeTime = Math.min(1.2, p.chargeTime + dt);
+        if (!LD.Engine.isDown('heavy') || p.chargeTime >= 1.2) {
+            p.charging = false;
+            startAttack(p.chargeTime >= 0.45 && p.stamina >= getWeaponCategory().stam * 2 ? 'charged' : 'heavy');
+        }
     }
 
     function updatePlayerAttack(dt) {
@@ -75,6 +103,10 @@ LD.Combat = (() => {
         else if (mode === 'heavy') mult = 1.75;
         else if (mode === 'air') mult = 1.25;
         else if (mode === 'special') mult = 2.05;
+        else if (mode === 'charged') mult = 3;
+        else if (mode === 'riposte') mult = 2.6;
+        if (p.attackKind === 'resonant') mult *= 1.35;
+        if (p.comboName === 'DAWN CLEAVE') mult *= 1.4;
 
         // Ranged weapons (Bow / Magical Staff)
         if (cat.style === 'projectile' || cat.style === 'orb') {
@@ -90,6 +122,7 @@ LD.Combat = (() => {
                     r: cat.style === 'orb' ? 9 : 5,
                     dmg,
                     isCrit,
+                    damageKind: p.attackKind,
                     burn: eq.uniqueEffects.has('burn_arrows'),
                     team: 'player',
                     life: 1.1,
@@ -111,7 +144,7 @@ LD.Combat = (() => {
             if (en.dead || en.spared) continue;
             if (LD.Engine.rectOverlap(hx, hy, hw, hh, en.x, en.y, en.w, en.h)) {
                 const { dmg, isCrit } = rollDamage(mult);
-                damageEnemy(en, dmg, p.facing, isCrit, eq.uniqueEffects.has('burn_arrows'), cat.knock);
+                damageEnemy(en, dmg, p.facing, isCrit, eq.uniqueEffects.has('burn_arrows'), cat.knock, p.attackKind);
                 landed = true;
             }
         }
@@ -140,7 +173,7 @@ LD.Combat = (() => {
             const d = Math.hypot((en.x + en.w / 2) - cx, (en.y + en.h / 2) - cy);
             if (d <= radius + en.w / 2) {
                 const dir = (en.x + en.w / 2) >= cx ? 1 : -1;
-                damageEnemy(en, finalDmg, dir, isCrit, false, knock ? 240 : 60);
+                damageEnemy(en, finalDmg, dir, isCrit, false, knock ? 240 : 60, 'solar');
             }
         }
         if (LD.Bosses.active && !LD.Bosses.active.dead) {
@@ -152,8 +185,14 @@ LD.Combat = (() => {
         }
     }
 
-    function damageEnemy(en, dmg, dir, isCrit = false, burn = false, knock = 150) {
-        const finalDmg = en.shielded ? Math.max(1, Math.round(dmg * 0.45)) : dmg;
+    function damageEnemy(en, dmg, dir, isCrit = false, burn = false, knock = 150, kind = 'physical') {
+        if (en.dead || en.spared) return;
+        const weakness = LD.EnemyTactics.profile(en.type).weakness;
+        const vulnerable = weakness === kind;
+        const breaksGuard = kind === 'heavy' || kind === 'parry';
+        const finalDmg = Math.max(1, Math.round(dmg * (vulnerable ? 1.5 : 1) * (en.scannedTimer > 0 ? 1.15 : 1) * (en.shielded && !breaksGuard ? 0.45 : 1)));
+        if (breaksGuard) { en.shielded = false; en.stunTimer = kind === 'parry' ? 0.9 : 0.45; }
+        if (vulnerable) LD.Engine.spawnText(en.x + en.w / 2, en.y - 28, 'WEAKNESS!', '#7de1ed', 13);
         en.hp -= finalDmg;
         en.hurtTimer = 0.18;
         en.vx = dir * knock;
@@ -177,6 +216,8 @@ LD.Combat = (() => {
     return {
         getWeaponItem,
         getWeaponCategory,
+        startCharge,
+        updateCharge,
         startAttack,
         updatePlayerAttack,
         areaAttack,

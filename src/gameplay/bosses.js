@@ -71,6 +71,7 @@ LD.Bosses = (() => {
             dead: false
         };
         LD.Audio.playMusic('boss');
+        LD.Journal.record(trigger.bossId);
         LD.UI.toast(`BOSS ENCOUNTER: ${cfg.name}`);
         LD.UI.updateBossHUD(active);
     }
@@ -362,6 +363,8 @@ LD.Bosses = (() => {
     }
 
     function applyBossOutcome(bossId, outcome) {
+        LD.Journal.record(bossId, outcome === 'kill' ? 'kill' : 'spare');
+        LD.Companions.gainXP(40);
         const flags = LD.World.state.flags;
         flags[`${bossId}_resolved`] = true;
         flags[`${bossId}_outcome`] = outcome;
@@ -449,6 +452,7 @@ LD.Bosses = (() => {
     }
 
     return {
+        get catalogue() { return CONFIG; },
         get active() { return active; },
         clear,
         spawn,

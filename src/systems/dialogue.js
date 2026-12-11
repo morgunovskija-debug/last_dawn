@@ -22,6 +22,10 @@ LD.Dialogue = (() => {
     });
 
     function start(dlgId) {
+        if (dlgId === 'pip_hq' || dlgId === 'bzz7_hq') {
+            LD.Companions.openTalk(dlgId === 'pip_hq' ? 'pip' : 'bzz7');
+            return;
+        }
         const dlg = LD.DIALOGUES[dlgId];
         if (!dlg) return;
         previousFocus = document.activeElement;

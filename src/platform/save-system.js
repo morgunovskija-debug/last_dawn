@@ -46,6 +46,8 @@ LD.SaveSystem = (() => {
                 hqLevels: { ...w.hqLevels },
                 allyTrust: { ...w.allyTrust },
                 companions: [...w.companions],
+                companionProgress: JSON.parse(JSON.stringify(w.companionProgress)),
+                journal: JSON.parse(JSON.stringify(w.journal)),
                 kills: w.kills,
                 spares: w.spares,
                 puzzlesSolved: w.puzzlesSolved,
@@ -135,6 +137,8 @@ LD.SaveSystem = (() => {
         // Restore Quests
         LD.Quests.state.active = (data.quests && data.quests.active) || {};
         LD.Quests.state.completed = (data.quests && data.quests.completed) || [];
+        LD.Journal.restore(data.world.journal);
+        LD.Companions.restore(data.world.companionProgress);
 
         // Restore Player
         const p = LD.Player;

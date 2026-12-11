@@ -61,6 +61,7 @@ LD.Inventory = (() => {
         }
         LD.UI.toast(`Obtained: ${tmpl.name}${qty > 1 ? ' x' + qty : ''}`);
         LD.Quests.onItemCollected(itemId);
+        LD.Companions.refreshQuests();
     }
 
     function remove(itemId, qty = 1) {

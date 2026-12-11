@@ -38,20 +38,24 @@ const path = require('node:path');
    LD.Player.x=chest.x-16;LD.Player.y=pos.baseline-LD.Player.h;LD.Player.resetMotion();
   });
   await page.keyboard.press('e');
+  await page.waitForFunction(()=>LD.World.state.openedChests.includes('chest_lab_1'));
   assert.ok(await page.evaluate(()=>LD.World.state.openedChests.includes('chest_lab_1')));
   await page.evaluate(()=>{
    const lore=LD.World.region.interactables[0],pos=LD.World.getObjectBounds(lore,'interactable');
    LD.Player.x=lore.x-16;LD.Player.y=pos.baseline-LD.Player.h;LD.Player.resetMotion();
   });
   await page.keyboard.press('e');
+  await page.waitForFunction(()=>LD.Inventory.documents.includes('doc_lab_warning'));
   assert.ok(await page.evaluate(()=>LD.Inventory.documents.includes('doc_lab_warning')));
   await page.evaluate(()=>{
    const m=LD.World.region.mechanisms[0],pos=LD.World.getObjectBounds(m,'mechanism');
    LD.Player.x=m.x-16;LD.Player.y=pos.baseline-LD.Player.h;LD.Player.resetMotion();
   });
   await page.keyboard.press('e');
+  await page.locator('#circuitGrid').waitFor({state:'visible'});
   assert.ok(await page.locator('#circuitGrid').isVisible());
   await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>LD.Engine.state.mode==='playing');
   assert.equal(await page.evaluate(()=>LD.Engine.state.mode),'playing');
 
   // Regression: Q / Ancient Pulse and piercing light projectiles used to kill RAF.
