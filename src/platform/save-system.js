@@ -162,8 +162,7 @@ LD.SaveSystem = (() => {
     function saveSettings() {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify({
             audio: LD.Audio.getSettings(),
-            bindings: LD.Engine.bindings,
-            pixelMode: LD.Sprites.isPixelMode()
+            bindings: LD.Engine.bindings
         }));
     }
 
@@ -174,7 +173,6 @@ LD.SaveSystem = (() => {
             const s = JSON.parse(raw);
             if (s.audio) LD.Audio.setVolumes(s.audio.musicVol, s.audio.sfxVol, s.audio.muted);
             if (s.bindings) Object.assign(LD.Engine.bindings, s.bindings);
-            if (typeof s.pixelMode === 'boolean') LD.Sprites.setPixelMode(s.pixelMode);
         } catch (_) {}
     }
 

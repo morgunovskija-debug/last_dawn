@@ -1,12 +1,8 @@
 window.LD = window.LD || {};
 
-/* Crisp Undertale-inspired colorful pixel-art generator + optional painted atlas toggle */
+/* Animated pixel atlases with lightweight animated fallbacks while loading. */
 LD.Sprites = (() => {
     const cache = {};
-    let pixelMode = true;
-
-    function setPixelMode(val) { pixelMode = !!val; }
-    function isPixelMode() { return pixelMode; }
 
     function makeCanvas(w, h) {
         const c = document.createElement('canvas');
@@ -81,26 +77,30 @@ LD.Sprites = (() => {
     }
 
     function getPlayerSprite(pose, step) {
-        if (!pixelMode) {
-            const row = pose === 'run' || pose === 'walk' ? 1 :
-                pose.startsWith('attack') ? 2 : ['jump', 'fall', 'dodge'].includes(pose) ? 3 : 0;
-            const column = pose === 'jump' ? 1 : pose === 'fall' ? 3 : pose === 'dodge' ? 2 : step % 4;
-            const art = LD.Art.frame('hero', 4, 4, column, row, 80, 80);
-            if (art) return art;
+        if (pose === 'hurt' || pose === 'death') {
+            const status = LD.Art.frame('status', 4, 2, Math.min(3, step), pose === 'death' ? 1 : 0, 64, 64);
+            if (status) return status;
         }
+        const row = { idle: 0, walk: 1, run: 1, attack_light: 2, attack_air: 2, attack_heavy: 3,
+            jump: 4, fall: 4, dodge: 5, block: 6, hurt: 6, death: 6, resonator: 7, heal: 7 }[pose] ?? 0;
+        const column = pose === 'heal' ? 2 + step % 2 : pose === 'resonator' ? step % 2
+            : pose === 'jump' ? step % 2 : pose === 'fall' ? 2 + step % 2 : step % 4;
+        const art = LD.Art.frame('hero', 4, 8, column, row, 64, 64);
+        if (art) return art;
         const key = `p_${pose}_${step}`;
         if (!cache[key]) cache[key] = createPlayerFrame(pose, step);
         return cache[key];
     }
 
     function getEnemySprite(type, frame) {
-        if (!pixelMode) {
-            const index = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
-                'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'].indexOf(type);
-            const artSize = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(type) ? 80 : 64;
-            const art = index >= 0 && LD.Art.frame('actors', 4, 3, index % 4, Math.floor(index / 4), artSize, artSize);
-            if (art) return art;
-        }
+        const index = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
+            'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'].indexOf(type);
+        const sizeOut = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(type) ? 72 : 56;
+        const companion = type === 'pip_slime' ? 3 : type === 'stray_drone' ? 4 : -1;
+        const art = companion >= 0 ? LD.Art.frame('npcs', 4, 5, frame % 4, companion, 48, 48)
+            : index >= 0 ? LD.Art.frame('actors', 4, 8, frame % 4, index, sizeOut, sizeOut) : null;
+        if (art) return art;
+        frame %= 4;
         const key = `e_${type}_${frame}`;
         if (cache[key]) return cache[key];
 
@@ -195,11 +195,10 @@ LD.Sprites = (() => {
     }
 
     function getBossSprite(bossId, phase, frame) {
-        if (!pixelMode) {
-            const index = ['argos', 'solara', 'nyx', 'solaris_vessel'].indexOf(bossId);
-            const art = index >= 0 && LD.Art.frame('actors', 4, 3, index, 2, 160, 160);
-            if (art) return art;
-        }
+        const index = ['argos', 'solara', 'nyx', 'solaris_vessel'].indexOf(bossId);
+        const art = index >= 0 && LD.Art.frame('bosses', 4, 4, frame % 4, index, 144, 144);
+        if (art) return art;
+        frame %= 4;
         const key = `b_${bossId}_${phase}_${frame}`;
         if (cache[key]) return cache[key];
 
@@ -265,36 +264,33 @@ LD.Sprites = (() => {
         return c;
     }
 
-    function getNpcSprite(spriteType) {
-        if (cache[spriteType]) return cache[spriteType];
-        if (spriteType === 'pip_npc') return getEnemySprite('pip_slime', 0);
-        if (spriteType === 'bzz7_npc') return getEnemySprite('stray_drone', 0);
-        if (spriteType === 'argos_npc') return getBossSprite('argos', 1, 0);
-        if (spriteType === 'solara_npc') return getBossSprite('solara', 1, 0);
-        if (spriteType === 'nyx_npc') return getBossSprite('nyx', 1, 0);
-
-        if (!pixelMode) {
-            const index = spriteType === 'npc_elder' ? 0 : spriteType === 'npc_scholar' ? 1 : 2;
-            const art = LD.Art.frame('npcs', 3, 1, index, 0, 74, 74);
-            if (art) return art;
+    function getNpcSprite(spriteType, frame = 0) {
+        frame = Math.floor(frame) % 4;
+        if (spriteType === 'pip_npc') return getEnemySprite('pip_slime', frame);
+        if (spriteType === 'bzz7_npc') return getEnemySprite('stray_drone', frame);
+        const boss = { argos_npc: 'argos', solara_npc: 'solara', nyx_npc: 'nyx' }[spriteType];
+        if (boss) return getBossSprite(boss, 1, frame);
+        const row = spriteType === 'npc_elder' ? 0 : spriteType === 'npc_scholar' ? 1 : 2;
+        const art = LD.Art.frame('npcs', 4, 5, frame, row, 64, 64);
+        if (art) return art;
+        // Animated fallback also uses frame-specific poses, never a cached still.
+        const key = 'npc_' + spriteType + '_' + frame;
+        if (!cache[key]) {
+            const { c, ctx } = makeCanvas(48, 64);
+            const bob = frame % 2;
+            px(ctx, 16, 24 + bob, 16, 30 - bob, ['#16a34a', '#d97706', '#2563eb'][row]);
+            px(ctx, 18, 10 + bob, 12, 14, '#fed7aa');
+            px(ctx, 16, 6 + bob, 16, 6, '#334155');
+            px(ctx, 20, 16 + bob, 2, 2, '#0f172a');
+            px(ctx, 26, 16 + bob, 2, 2, '#0f172a');
+            cache[key] = c;
         }
-
-        const { c, ctx } = makeCanvas(48, 64);
-        ctx.scale(2, 2);
-        const robe = spriteType === 'npc_elder' ? '#16a34a' : (spriteType === 'npc_scholar' ? '#d97706' : '#2563eb');
-        px(ctx, 8, 12, 8, 16, robe);
-        px(ctx, 9, 5, 6, 7, '#fed7aa');
-        px(ctx, 8, 3, 8, 3, '#334155');
-        px(ctx, 10, 8, 1, 1, '#0f172a');
-        px(ctx, 13, 8, 1, 1, '#0f172a');
-        px(ctx, 7, 28, 10, 2, 'rgba(0,0,0,0.35)');
-        cache[spriteType] = c;
-        return c;
+        return cache[key];
     }
 
     function drawItemIcon(ctx, item, size = 32) {
         ctx.clearRect(0, 0, size, size);
-        if (!pixelMode) {
+        {
             const index = ['sword', 'greatsword', 'axe', 'dagger', 'spear', 'bow', 'staff'].indexOf(item.weaponCat);
             const icon = item.slot === 'weapon' && index >= 0 ? index :
                 ['healing_potion', 'greater_potion'].includes(item.id) ? 7 : item.id === 'solar_vial' ? 8 : -1;
@@ -368,5 +364,5 @@ LD.Sprites = (() => {
         }
     }
 
-    return { setPixelMode, isPixelMode, getPlayerSprite, getEnemySprite, getBossSprite, getNpcSprite, drawItemIcon };
+    return { getPlayerSprite, getEnemySprite, getBossSprite, getNpcSprite, drawItemIcon };
 })();

@@ -414,7 +414,7 @@ LD.Bosses = (() => {
 
     function render(ctx) {
         if (!active || active.dead) return;
-        const frame = Math.floor(active.animTime * 4) % 2;
+        const frame = Math.floor(active.animTime * (active.warnTimer > 0 ? 10 : 5 + active.phase)) % 4;
         const spr = LD.Sprites.getBossSprite(active.id, active.phase, frame);
 
         for (const il of active.illusions || []) {

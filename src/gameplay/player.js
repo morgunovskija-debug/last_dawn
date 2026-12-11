@@ -261,6 +261,7 @@ LD.Player = (() => {
 
         if (p.hp <= 0) {
             p.dead = true;
+            p.deathStarted = p.animTime;
             setTimeout(() => {
                 if (p.dead && LD.Engine.state.mode === 'playing') LD.UI.openDeathModal();
             }, 900);
@@ -439,7 +440,10 @@ LD.Player = (() => {
 
     function render(ctx) {
         const pose = getPose();
-        const step = p.attackState
+        const step = p.dead ? Math.min(3, Math.floor((p.animTime - (p.deathStarted ?? p.animTime)) * 6))
+            : pose === 'hurt' ? Math.min(3, Math.floor((0.25 - p.hurtTimer) * 16))
+            : pose === 'dodge' ? Math.min(3, Math.floor((0.24 - p.dodgeTimer) * 17))
+            : p.attackState
             ? Math.min(3, Math.floor((1 - p.attackTimer / p.attackDuration) * 4))
             : Math.floor(p.animTime * (pose === 'run' ? 12 : 5)) % 4;
         const spr = LD.Sprites.getPlayerSprite(pose, step);
@@ -452,10 +456,7 @@ LD.Player = (() => {
         const cy = Math.round(p.y + p.h);
         ctx.translate(cx, cy);
         ctx.scale(p.facing, 1);
-        if (p.dead) {
-            ctx.translate(0, -12);
-            ctx.rotate(Math.PI / 2);
-        } else if (pose === 'hurt') {
+        if (pose === 'hurt') {
             ctx.rotate(-0.12);
         } else if (pose === 'idle' || pose === 'block') {
             ctx.scale(1, 1 + Math.sin(p.animTime * 3) * 0.012);

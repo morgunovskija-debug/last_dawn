@@ -584,10 +584,6 @@ LD.UI = (() => {
                 <span>Mute All Audio</span>
                 <input id="chkMute" type="checkbox" ${s.muted ? 'checked' : ''} />
             </div>
-            <div class="setting-row">
-                <span>Undertale-Style Pixel Art Mode</span>
-                <input id="chkPixelMode" type="checkbox" ${LD.Sprites.isPixelMode() ? 'checked' : ''} />
-            </div>
             <h4 style="margin-top:16px">Key Controls</h4>
             <div class="stat-line"><span>Move Left / Right</span><span>A / D (or Arrow Keys)</span></div>
             <div class="stat-line"><span>Jump / Variable Jump</span><span>SPACE</span></div>
@@ -611,11 +607,6 @@ LD.UI = (() => {
         document.getElementById('rngMusic').oninput = updateAudio;
         document.getElementById('rngSfx').oninput = updateAudio;
         document.getElementById('chkMute').onchange = updateAudio;
-        document.getElementById('chkPixelMode').onchange = (e) => {
-            LD.Sprites.setPixelMode(e.target.checked);
-            lastWeaponRendered = null;
-            LD.SaveSystem.saveSettings();
-        };
     }
 
     function renderPause() {

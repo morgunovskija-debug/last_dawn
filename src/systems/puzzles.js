@@ -336,7 +336,7 @@ LD.Puzzles = (() => {
 
         body.innerHTML = `
             <div class="puzzle-wrap">
-                <p class="small-note">Click <b style="color:#38bdf8">Mirror Nodes</b> to flip `/` and `\\`. Guide the golden laser from ☀ (Top-Left) into ◈ (Bottom-Right)!</p>
+                <p class="small-note">Click <b style="color:#38bdf8">Mirror Nodes</b> to flip <code>/</code> and <code>\\</code>. Guide the golden laser from ☀ (Top-Left) into ◈ (Bottom-Right)!</p>
                 <canvas id="prismCv" width="450" height="320" class="puzzle-canvas" style="cursor:pointer"></canvas>
                 <div id="prismStatus" class="puzzle-status">Aligning Mirrors...</div>
             </div>`;

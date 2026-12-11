@@ -367,18 +367,6 @@ LD.World = (() => {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        if (!LD.Sprites.isPixelMode()) {
-            const background = { ashen_desert: 'desert', underground_kingdom: 'cavern', heart_of_sun: 'core' }[state.currentRegionId] || 'landscape';
-            const landscape = LD.Art.images[background];
-            if (landscape) {
-                const width = Math.max(w * 1.15, h * landscape.naturalWidth / landscape.naturalHeight);
-                const height = width * landscape.naturalHeight / landscape.naturalWidth;
-                const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, (state.region?.width || w) - cam.w)));
-                ctx.drawImage(landscape, -(width - w) * progress, -(height - h) * 0.3, width, height);
-                return;
-            }
-        }
-
         // Crisp Undertale-inspired pixel starfield & glowing sun/planets
         ctx.fillStyle = 'rgba(255,255,255,0.65)';
         for (let i = 0; i < 42; i++) {
@@ -459,11 +447,14 @@ LD.World = (() => {
         if (reg.id === 'hq') {
             for (const st of LD.HQ_STATIONS) {
                 const lvl = state.hqLevels[st.id] || 0;
+                const stationArt = LD.Art.drawProp(ctx, st.id.includes('forge') ? 'crafting_bench' : 'terminal', st.x, st.y + 52, 88, 88, time);
+                if (!stationArt) {
                 ctx.fillStyle = lvl > 0 ? '#1e3a5f' : '#1b2030';
                 ctx.fillRect(st.x - 36, st.y - 34, 72, 86);
                 ctx.strokeStyle = lvl > 0 ? '#facc15' : '#4a5370';
                 ctx.lineWidth = 2;
                 ctx.strokeRect(st.x - 36, st.y - 34, 72, 86);
+                }
                 ctx.fillStyle = lvl > 0 ? '#facc15' : '#8e97b3';
                 ctx.font = 'bold 11px monospace';
                 ctx.textAlign = 'center';
@@ -483,6 +474,11 @@ LD.World = (() => {
         // Puzzle Mechanisms
         for (const m of reg.mechanisms || []) {
             const done = state.activatedMechanisms.includes(m.id);
+            ctx.save();
+            if (done) ctx.filter = 'hue-rotate(55deg) brightness(1.25)';
+            const mechanismArt = LD.Art.drawProp(ctx, m.puzzleType ? 'terminal' : 'pillar', m.x, m.y + 58, 64, 80, time);
+            ctx.restore();
+            if (mechanismArt) continue;
             glow(m.x, m.y, done ? '#4ade80' : '#38bdf8', 32);
             ctx.fillStyle = done ? '#14532d' : '#1e293b';
             ctx.fillRect(m.x - 16, m.y - 26, 32, 60);
@@ -496,6 +492,7 @@ LD.World = (() => {
         // Chests
         for (const ch of reg.chests || []) {
             const opened = state.openedChests.includes(ch.id);
+            if (LD.Art.drawProp(ctx, opened ? 'open' : 'closed', ch.x, ch.y + 22, 52, 52, time)) continue;
             if (!opened) glow(ch.x, ch.y + 6, ch.isSecret ? '#c084fc' : '#facc15', 24);
             ctx.fillStyle = opened ? '#334155' : (ch.isSecret ? '#7e22ce' : '#92400e');
             ctx.fillRect(ch.x - 16, ch.y, 32, 22);
@@ -506,6 +503,9 @@ LD.World = (() => {
 
         // Interactables
         for (const it of reg.interactables || []) {
+            const propType = ['portal', 'shrine', 'crafting_bench', 'lore'].includes(it.type) ? it.type : 'terminal';
+            const propSize = it.type === 'portal' ? 96 : 72;
+            if (LD.Art.drawProp(ctx, propType, it.x, it.y + 32, propSize, propSize, time)) continue;
             if (it.type === 'portal') {
                 glow(it.x, it.y, '#38bdf8', 42);
                 ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
@@ -543,7 +543,7 @@ LD.World = (() => {
         // NPCs
         for (const npc of reg.npcs || []) {
             if (npc.requiresFlag && !state.flags[npc.requiresFlag]) continue;
-            const spr = LD.Sprites.getNpcSprite(npc.sprite);
+            const spr = LD.Sprites.getNpcSprite(npc.sprite, Math.floor(time * 5 + npc.x * 0.01) % 4);
             ctx.drawImage(spr, Math.round(npc.x - spr.width / 2), Math.round(npc.y + 64 - spr.height));
             ctx.fillStyle = '#facc15';
             ctx.font = 'bold 12px monospace';
@@ -558,7 +558,7 @@ LD.World = (() => {
             const offset = (idx + 1) * 44 * -p.facing;
             const cx = Math.round(p.x + p.w / 2 + offset);
             const cy = Math.round(p.y + p.h + Math.sin(time * 5 + idx) * 4);
-            const spr = LD.Sprites.getEnemySprite(cid === 'pip' ? 'pip_slime' : 'stray_drone', Math.floor(time * 4) % 2);
+            const spr = LD.Sprites.getEnemySprite(cid === 'pip' ? 'pip_slime' : 'stray_drone', Math.floor(time * 7) % 4);
             ctx.drawImage(spr, cx - 18, cy - 36, 36, 36);
         });
 

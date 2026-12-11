@@ -1,0 +1,4 @@
+{
+  "tool": "built-in image_gen",
+  "prompt": "Use case: stylized-concept. Transparent pixel art sprite sheet, EXACT FOUR columns TWO rows, eight equally spaced sprites. Same LAST DAWN small wanderer: dark navy hood with two golden eyes, crimson scarf, blue tunic, gold chest reactor, brown boots, golden short sword. Character facing RIGHT, outlined crisp pixel art matching detailed retro action RPG. ROW ONE four consecutive frames of taking damage: flinch backwards, recoil with scarf whipping, hunched recovery, standing regained. ROW TWO four consecutive death/collapse frames: kneeling exhausted, falling sideways, lying on side, lying still with scarf settled. All sprites same scale, consistent floor baseline, entirely inside individual cells with generous transparent padding, no text, no lines, no ground/shadows, genuine transparent background. Exactly 4x2 grid."
+}

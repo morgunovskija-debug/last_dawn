@@ -49,7 +49,7 @@ src/
   systems/             # Items, inventory, crafting, puzzles, cutscenes, quests, dialogue
   data/                # Item, region, quest and dialogue definitions
   platform/            # Web Audio and localStorage persistence
-  rendering/           # Procedural sprites and item icons
+  rendering/           # Animated pixel atlases, fallbacks and item icons
   ui/                  # HUD, menus, overlays and styles
 docs/                  # Architecture and development conventions
 tests/                 # Dependency-free structural and startup checks

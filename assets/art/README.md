@@ -1,40 +1,33 @@
 # LAST DAWN artwork
 
-Generated with the built-in ImageGen tool and copied into this project.
-The complete, exact generation prompts are in [prompts.json](prompts.json).
-All image paths are relative to this directory.
+Six animated pixel-art PNG atlases were generated with the built-in `image_gen`
+tool and saved here. Exact prompts: [pixel-prompts.json](pixel-prompts.json) and
+[pixel-status-prompt.json](pixel-status-prompt.json).
 
-| File | Use |
-| --- | --- |
-| `asterion-dusk.png` | Menu, Forgotten Lands, HQ and City of the Last Light |
-| `main-menu-eclipse.png` | Dedicated cinematic main-menu background; prompt in `main-menu-prompt.txt` |
-| `solaris-decision.png` | Final-choice dialogue illustration; prompt in `solaris-decision-prompt.txt` |
-| `hud-icons.png` | Transparent 4×4 HUD and inventory icon atlas; prompt in `hud-icons-prompt.txt` |
-| `ashen-desert.png` | Desert background |
-| `underground-kingdom.png` | Cavern background |
-| `solar-forge.png` | Final solar containment zone |
-| `wanderer-sheet.png` | Transparent 4-column, 4-row hero animation sheet |
-| `creatures-atlas.png` | Transparent 4-column, 3-row enemy and boss atlas |
-| `travelers-atlas.png` | Transparent 3-column, 1-row NPC atlas |
-| `relics-atlas.png` | Transparent 3-column, 2-row object atlas |
+| Atlas | Layout | Rows from top to bottom |
+| --- | --- | --- |
+| `pixel-hero.png` | 4 × 8 | Idle, run, light attack, heavy attack, airborne, dodge, block, cast/heal |
+| `pixel-hero-status.png` | 4 × 2 | Hurt, collapse/death |
+| `pixel-enemies.png` | 4 × 8 | Wolf, sentinel, wisp, lurker, raider, warden, titan, harbinger |
+| `pixel-bosses.png` | 4 × 4 | Argos, Solara, Nyx, Solaris Vessel |
+| `pixel-npcs.png` | 4 × 5 | Elder, scholar, commander, Pip, Bzz-7 |
+| `pixel-props.png` | 4 × 8 | Closed chest, open chest, pillar, shrine, lore, terminal, portal, forge |
 
-Hero rows: idle, run, sword attack, airborne poses. Each row contains four
-frames. Attacks follow attack progress; idle and run follow simulation time.
-Jump, fall and dodge select the appropriate airborne pose. Enemy, NPC and boss
-animation uses Canvas breathing, stride, lean and floating transforms on the
-generated artwork. These characters do not have separate frame-by-frame sheets.
-Boss illusions now expire in simulation time and freeze while paused.
+There are 140 frames. Nearest-neighbor sampling preserves crisp edges. Actors
+face right; rendering mirrors them for left-facing movement. Hero combat and
+damage frames follow action progress; death plays once and holds its last frame.
+Other animations use simulation clocks and freeze on pause. NPC allies share
+the animated boss/companion sheets. Activated mechanisms receive a green tint.
+The previous four actor/object atlases and painted sprite toggle were removed.
 
-Object rows: closed chest / open chest / pillar; shrine / lore / terminal.
-Portals, magical glows and rotating loot are animated in Canvas. Chests switch
-to their open artwork when collected. World animation freezes while paused.
+`src/rendering/art.js` loads and caches cells asynchronously. Procedural animated
+characters and simple world objects remain loading/error fallbacks. URLs resolve
+from the script path, supporting direct file opening and deployment subfolders.
+Menu/background illustrations, final-choice art and inventory/HUD icons remain.
+Historical generation prompts are archived in `prompts.json`.
 
-`src/rendering/art.js` loads assets asynchronously, caches atlas cells and exposes
-`LD.Art.ready` for verification. Existing procedural sprites and backgrounds
-remain the fallback if an image fails to load. Paths resolve relative to the
-script URL, including `file://` and deployments under a subdirectory.
-
-Run `node --test` with Node.js 22+ and Chrome or Edge installed. The browser check
-uses an isolated temporary profile, verifies image loading and movement, visits
-the other regions, checks the fallback and writes screenshots to the ignored
-`test-results/` directory. Set `CHROME_PATH` for another Chromium location.
+For browser validation, start `python -m http.server 8000`, install Playwright,
+then run `node tests/animation.browser.cjs`. Set `PLAYWRIGHT_PATH` to its package
+directory if installed outside the project. Chrome must be installed. The check
+verifies distinct animation frames, every region and boss rendering, settings,
+pause/resume and browser errors. Screenshot: `test-results/pixel-game.png`.

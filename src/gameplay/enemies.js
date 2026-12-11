@@ -317,7 +317,7 @@ LD.Enemies = (() => {
     function render(ctx) {
         for (const en of list) {
             if (en.dead || en.spared) continue;
-            const frame = Math.floor(en.animTime * 5) % 2;
+            const frame = Math.floor(en.animTime * (Math.abs(en.vx) > 20 ? 9 : 5)) % 4;
             const spr = LD.Sprites.getEnemySprite(en.type, frame);
 
             ctx.save();
