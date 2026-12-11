@@ -146,6 +146,7 @@ LD.UI = (() => {
 
     function openPanel(panelName) {
         activePanel = panelName;
+        document.getElementById('modalContainer').dataset.panel = panelName;
         LD.Engine.setMode(panelName === 'pause' ? 'paused' : 'modal');
         modalBackdrop.classList.remove('hidden');
         renderTabs(panelName);
@@ -167,6 +168,7 @@ LD.UI = (() => {
 
     function openCustomModal(title, renderFn, onCloseFn = null) {
         activePanel = 'custom';
+        document.getElementById('modalContainer').dataset.panel = 'custom';
         customOnClose = onCloseFn;
         LD.Engine.setMode('modal');
         modalBackdrop.classList.remove('hidden');
@@ -211,6 +213,27 @@ LD.UI = (() => {
 
     function renderPanelBody(panel) {
         modalBody.innerHTML = '';
+        const pages = {
+            inventory: ['Inventory', 'Relics, provisions and tools for the journey.', 'forgotten_lands'],
+            crafting: ['Solar Forge', 'Shape salvaged fragments into something greater.', 'heart_of_sun'],
+            character: ['The Wanderer', 'Equipment, abilities and the path you choose.', 'aetheris_landing'],
+            map: ['Atlas of Aetheris', 'Follow the last light. Return to places you have discovered.', 'forgotten_lands'],
+            quests: ['Chronicle', 'Promises to keep. Secrets waiting in the ruins.', 'underground_kingdom'],
+            hq: ['Headquarters', 'A refuge for every friend you bring home.', 'hq'],
+            saveload: ['Waystones', 'Preserve your journey beneath the fading sun.', 'city_last_light'],
+            menu_load: ['Waystones', 'Choose a saved journey to continue.', 'city_last_light'],
+            settings: ['Settings', 'Tune the sound of your adventure. Review your controls.', 'solar_lab'],
+            menu_settings: ['Settings', 'Tune the sound of your adventure. Review your controls.', 'solar_lab'],
+            pause: ['A Moment of Rest', 'The world waits for your next step.', 'hq']
+        };
+        if (pages[panel]) {
+            const [title, description, region] = pages[panel];
+            const heading = document.createElement('header');
+            heading.className = 'panel-masthead';
+            heading.style.backgroundImage = `url("${LD.Art.backgroundUrl(region)}")`;
+            heading.innerHTML = `<span>LAST DAWN / ${panel.startsWith('menu_') ? 'THE JOURNEY AWAITS' : 'THE WANDERER\'S JOURNAL'}</span><h2>${title}</h2><p>${description}</p>`;
+            modalBody.appendChild(heading);
+        }
         if (panel === 'inventory') renderInventory();
         else if (panel === 'crafting') renderCrafting();
         else if (panel === 'character') renderCharacter();
@@ -401,8 +424,9 @@ LD.UI = (() => {
             const unlocked = w.unlockedRegions.includes(regId);
             const current = w.currentRegionId === regId;
             const card = document.createElement('div');
-            card.className = 'card';
+            card.className = `card map-card${unlocked ? '' : ' locked'}${current ? ' current' : ''}`;
             card.innerHTML = `
+                <img class="map-preview" src="${LD.Art.backgroundUrl(regId)}" alt="" loading="lazy" />
                 <h4>${reg.name}</h4>
                 <p class="small-note">${reg.subtitle}</p>
                 <p class="small-note">Status: <b style="color:${current ? '#54d68c' : (unlocked ? '#f5b942' : '#888')}">${current ? 'Current Location' : (unlocked ? 'Discovered' : 'Locked')}</b></p>
@@ -630,7 +654,8 @@ LD.UI = (() => {
             <div class="card">
                 <h3>LAST DAWN</h3>
                 <p>An original atmospheric 2D Action RPG built entirely with HTML5 Canvas, CSS3, ES6+ JavaScript, Web Audio API, and localStorage.</p>
-                <p class="small-note">Features procedural pixel art, adaptive synthesized soundtrack, 5 interconnected regions, Headquarters restoration, 7 weapon classes, 6 Solar Resonator powers, 3 major multi-phase bosses with relationship outcomes, and 4 endings.</p>
+                <p class="small-note">Animated pixel-art characters, illustrated pixel landscapes, an adaptive synthesized soundtrack, Headquarters restoration, 7 weapon classes, 6 Solar Resonator powers and multi-phase bosses with relationship outcomes.</p>
+                <p class="small-note">Artwork generated with ImageGen. Interface font: VT323 by Peter Hull, licensed under the SIL Open Font License.</p>
             </div>
         `;
     }
@@ -666,6 +691,7 @@ LD.UI = (() => {
     function showEnding(endingKey) {
         LD.Engine.setMode('ending');
         activePanel = 'ending';
+        document.getElementById('modalContainer').dataset.panel = 'ending';
         modalBackdrop.classList.remove('hidden');
         renderTabs('ending');
 

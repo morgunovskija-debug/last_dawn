@@ -66,7 +66,7 @@ html, body {
     justify-content: flex-start;
     overflow: auto;
     isolation: isolate;
-    background: #080e16 url('../../assets/art/main-menu-eclipse.png') 65% center / cover no-repeat;
+    background: #080e16 url('../../assets/art/pixel-main-menu.png') 65% center / cover no-repeat;
 }
 
 .menu-backdrop {
@@ -608,7 +608,7 @@ html, body {
     position: relative;
     width: 30%;
     flex-shrink: 0;
-    background: #0a111a url('../../assets/art/solaris-decision.png') center / cover;
+    background: #0a111a url('../../assets/art/pixel-solaris-decision.png') center / cover;
     border-right: 1px solid #665137;
 }
 .dialogue-visual::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #060d15 0%, transparent 65%); }

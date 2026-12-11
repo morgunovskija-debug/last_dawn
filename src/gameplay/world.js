@@ -367,6 +367,33 @@ LD.World = (() => {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
+        const backdrop = LD.Art.images[LD.Art.backgroundId(state.currentRegionId)];
+        if (backdrop) {
+            // Cache a 640px pixel buffer; scale with nearest-neighbor sampling.
+            const scenery = LD.Art.frame(LD.Art.backgroundId(state.currentRegionId), 1, 1, 0, 0, 640, 360);
+            const drawW = Math.max(w + 96, h * 16 / 9);
+            const drawH = drawW * 9 / 16;
+            const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, (state.region?.width || w) - cam.w)));
+            const x = Math.round(-(drawW - w) * progress);
+            const y = Math.round(-(drawH - h) * 0.25 - cam.y * 0.035);
+            ctx.drawImage(scenery, x, y, drawW, drawH);
+            const time = state.stormTimer;
+            ctx.save();
+            for (let i = 0; i < 18; i++) {
+                const sx = ((i * 173 + Math.floor(time * (5 + i % 3)) - cam.x * 0.08) % w + w) % w;
+                const sy = ((i * 83 - Math.floor(time * 9)) % h + h) % h;
+                ctx.globalAlpha = 0.25 + (Math.sin(time * 2 + i) + 1) * 0.2;
+                ctx.fillStyle = state.currentRegionId === 'underground_kingdom' ? '#56d9f4' : '#ffd477';
+                ctx.fillRect(Math.floor(sx / 2) * 2, Math.floor(sy / 2) * 2, 2, 2);
+            }
+            ctx.restore();
+            if (state.corruption > 35) {
+                ctx.fillStyle = `rgba(190, 24, 54, ${((state.corruption - 35) / 100) * 0.26})`;
+                ctx.fillRect(0, 0, w, h);
+            }
+            return;
+        }
+
         // Crisp Undertale-inspired pixel starfield & glowing sun/planets
         ctx.fillStyle = 'rgba(255,255,255,0.65)';
         for (let i = 0; i < 42; i++) {

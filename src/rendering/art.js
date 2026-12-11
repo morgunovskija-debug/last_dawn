@@ -7,7 +7,10 @@ LD.Art = (() => {
     const files = {
         hero: 'pixel-hero.png', status: 'pixel-hero-status.png', actors: 'pixel-enemies.png',
         bosses: 'pixel-bosses.png', props: 'pixel-props.png', npcs: 'pixel-npcs.png',
-        hud: 'hud-icons.png'
+        hud: 'pixel-hud-icons.png',
+        bg_lab: 'pixel-bg-lab.png', bg_wilds: 'pixel-bg-wilds.png',
+        bg_desert: 'pixel-bg-desert.png', bg_cavern: 'pixel-bg-cavern.png',
+        bg_city: 'pixel-bg-city.png', bg_core: 'pixel-bg-core.png'
     };
     const ready = Promise.all(Object.entries(files).map(([id, file]) => new Promise(resolve => {
         const image = new Image();
@@ -45,5 +48,16 @@ LD.Art = (() => {
         return true;
     }
 
-    return { images, ready, frame, drawProp };
+    function backgroundId(regionId) {
+        return { solar_lab: 'bg_lab', aetheris_landing: 'bg_wilds', hq: 'bg_city',
+            forgotten_lands: 'bg_wilds', ashen_desert: 'bg_desert',
+            underground_kingdom: 'bg_cavern', city_last_light: 'bg_city',
+            heart_of_sun: 'bg_core' }[regionId] || 'bg_wilds';
+    }
+
+    function backgroundUrl(regionId) {
+        return new URL(files[backgroundId(regionId)], base).href;
+    }
+
+    return { images, ready, frame, drawProp, backgroundId, backgroundUrl };
 })();
