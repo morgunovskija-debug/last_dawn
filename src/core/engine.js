@@ -208,7 +208,8 @@ LD.Engine = (() => {
                 let hit = false;
                 if (pr.pierce && region && region.mechanisms) {
                     for (const m of region.mechanisms) {
-                        if (Math.hypot(pr.x - m.x, pr.y - m.y) < 34) {
+                        const position = LD.World.getObjectBounds(m, 'mechanism');
+                        if (Math.hypot(pr.x - position.x, pr.y - position.y) < 34) {
                             LD.World.activateMechanism(m);
                         }
                     }

@@ -65,14 +65,17 @@ use Node.js 22+, installed Chrome and Playwright:
 
 ```bash
 npm install --no-save --package-lock=false playwright
-python -m http.server 8000
+node tests/animation.browser.cjs
+node tests/theme.browser.cjs
+node tests/gameplay.browser.cjs
 ```
 
-In another terminal, run `node tests/animation.browser.cjs` and
-`node tests/theme.browser.cjs`. They verify distinct animation frames, region and
-boss rendering, pause/resume, generated backgrounds, menu panels, settings,
-dialogue and mobile layouts in headless Chrome. Set `PLAYWRIGHT_PATH` if Playwright
-is installed outside this project. Screenshots go to ignored `test-results/`.
+Each check starts and stops an isolated local server and Chrome profile.
+They verify animation frames, grounded sprites and objects, all regions and
+abilities, movement/jumping, chest/lore/puzzle interaction, boss combat,
+pause/resume, saves, menus, dialogue, mobile layouts and direct `file://` startup.
+Set `PLAYWRIGHT_PATH` if Playwright is installed outside this project.
+Screenshots go to ignored `test-results/`.
 
 ## Extending the Game
 

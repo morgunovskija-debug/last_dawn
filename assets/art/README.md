@@ -20,6 +20,13 @@ Other animations use simulation clocks and freeze on pause. NPC allies share
 the animated boss/companion sheets. Activated mechanisms receive a green tint.
 The previous four actor/object atlases and painted sprite toggle were removed.
 
+Opaque foot positions are recorded in `src/rendering/atlas-anchors.js` to keep
+transparent atlas padding from making sprites float. After replacing an atlas,
+run `python scripts/measure-atlas-anchors.py` (requires Pillow) to regenerate
+these values. The runtime uses metadata without reading canvas pixels, so direct
+`file://` opening works. World objects and interaction centers share surface
+anchors chosen from their region's solid ground and platforms.
+
 `src/rendering/art.js` loads and caches cells asynchronously. Procedural animated
 characters and simple world objects remain loading/error fallbacks. URLs resolve
 from the script path, supporting direct file opening and deployment subfolders.
@@ -49,11 +56,15 @@ Font License are in `assets/fonts/`; credits include attribution. No external
 font or image request is required at runtime. Historical prompts remain archived
 in `prompts.json`; replaced artwork is removed from the runtime and repository.
 
-For browser validation, start `python -m http.server 8000`, install Playwright,
-then run `node tests/animation.browser.cjs`. Set `PLAYWRIGHT_PATH` to its package
+For browser validation, install Playwright, then run
+`node tests/animation.browser.cjs`. Set `PLAYWRIGHT_PATH` to its package
 directory if installed outside the project. Chrome must be installed. The check
 verifies distinct animation frames, every region and boss rendering, settings,
 pause/resume and browser errors. Screenshot: `test-results/pixel-game.png`.
 Run `node tests/theme.browser.cjs` to check all six backgrounds, twelve panels,
 settings input, map thumbnails, final dialogue, death/ending screens and mobile
 layouts. Review screenshots are written to the ignored `test-results/` folder.
+Each suite starts its own isolated local server. `node tests/gameplay.browser.cjs`
+also checks real menu startup, keyboard movement and interaction, mechanism spells
+and projectiles, grounded sprites/objects, puzzle timer cleanup, saves, death
+after pause and direct file opening.

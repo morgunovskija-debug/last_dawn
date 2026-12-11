@@ -5,6 +5,7 @@ LD.SaveSystem = (() => {
     const PREFIX = 'last_dawn_save_';
     const SETTINGS_KEY = 'last_dawn_settings';
     const SLOTS = ['autosave', 'slot_1', 'slot_2', 'slot_3'];
+    const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
     function buildPayload(slotId) {
         const p = LD.Player;
@@ -76,7 +77,24 @@ LD.SaveSystem = (() => {
             const raw = localStorage.getItem(PREFIX + slotId);
             if (!raw) return null;
             const data = JSON.parse(raw);
-            if (!data || data.version !== VERSION || !data.player || !data.inventory || !data.world) {
+            if (!isRecord(data) || data.version !== VERSION || !isRecord(data.player)
+                || !isRecord(data.inventory) || !isRecord(data.world)
+                || !LD.REGIONS[data.regionId]
+                || (data.inventory.items !== undefined && (!Array.isArray(data.inventory.items)
+                    || data.inventory.items.some(item => !isRecord(item) || !LD.ITEMS[item.id] || !Number.isFinite(item.qty) || item.qty <= 0)))
+                || ['openedChests', 'activatedMechanisms', 'companions', 'unlockedRegions'].some(key => data.world[key] !== undefined && !Array.isArray(data.world[key]))
+                || (data.inventory.equipped !== undefined && !isRecord(data.inventory.equipped))
+                || (data.inventory.documents !== undefined && !Array.isArray(data.inventory.documents))
+                || (data.world.flags !== undefined && !isRecord(data.world.flags))
+                || (data.world.hqLevels !== undefined && !isRecord(data.world.hqLevels))
+                || (data.player.skills !== undefined && !isRecord(data.player.skills))
+                || (data.player.skills && Object.values(data.player.skills).some(value => !Number.isFinite(value) || value < 0))
+                || ['x', 'y', 'level', 'xp', 'xpNext', 'hp', 'stamina', 'solar', 'skillPoints', 'activeAbilityIdx'].some(key => data.player[key] !== undefined && !Number.isFinite(data.player[key]))
+                || (data.quests !== undefined && (!isRecord(data.quests)
+                    || (data.quests.active !== undefined && (!isRecord(data.quests.active)
+                        || Object.values(data.quests.active).some(quest => !isRecord(quest) || !isRecord(quest.progress))))
+                    || (data.quests.completed !== undefined && !Array.isArray(data.quests.completed))))
+                || (data.player.unlockedAbilities !== undefined && !Array.isArray(data.player.unlockedAbilities))) {
                 return { corrupted: true };
             }
             return data;
@@ -102,8 +120,9 @@ LD.SaveSystem = (() => {
         const w = LD.World.state;
         w.unlockedRegions = data.world.unlockedRegions || ['hq', 'forgotten_lands'];
         w.flags = data.world.flags || {};
-        w.hqLevels = data.world.hqLevels || w.hqLevels;
-        w.allyTrust = data.world.allyTrust || w.allyTrust;
+        w.hqLevels = Object.fromEntries(LD.HQ_STATIONS.map(station => [station.id,
+            Math.max(0, Math.min(station.maxLvl, Number(data.world.hqLevels?.[station.id]) || 0))]));
+        w.allyTrust = { argos: 50, solara: 50, nyx: 50, ...data.world.allyTrust };
         w.companions = data.world.companions || [];
         w.kills = data.world.kills || 0;
         w.spares = data.world.spares || 0;
@@ -123,7 +142,7 @@ LD.SaveSystem = (() => {
         p.xp = data.player.xp || 0;
         p.xpNext = data.player.xpNext || 100;
         p.skillPoints = data.player.skillPoints || 0;
-        p.skills = data.player.skills || p.skills;
+        p.skills = { vigor: 0, mastery: 0, resonatorFlow: 0, ironWill: 0, ...data.player.skills };
         p.unlockedAbilities = data.player.unlockedAbilities || ['solar_burst', 'energy_absorb', 'ancient_pulse'];
         p.activeAbilityIdx = data.player.activeAbilityIdx || 0;
         p.dead = false;
@@ -160,10 +179,16 @@ LD.SaveSystem = (() => {
     }
 
     function saveSettings() {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-            audio: LD.Audio.getSettings(),
-            bindings: LD.Engine.bindings
-        }));
+        try {
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                audio: LD.Audio.getSettings(),
+                bindings: LD.Engine.bindings
+            }));
+            return true;
+        } catch (_) {
+            LD.UI.toast('Settings could not be saved. Browser storage is unavailable.');
+            return false;
+        }
     }
 
     function loadSettings() {

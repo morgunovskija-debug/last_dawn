@@ -277,6 +277,7 @@ LD.Sprites = (() => {
         const key = 'npc_' + spriteType + '_' + frame;
         if (!cache[key]) {
             const { c, ctx } = makeCanvas(48, 64);
+            ctx.translate(0, 10);
             const bob = frame % 2;
             px(ctx, 16, 24 + bob, 16, 30 - bob, ['#16a34a', '#d97706', '#2563eb'][row]);
             px(ctx, 18, 10 + bob, 12, 14, '#fed7aa');

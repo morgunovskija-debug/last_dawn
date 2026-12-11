@@ -33,7 +33,9 @@ LD.Art = (() => {
             const image = images[id];
             const w = image.naturalWidth / columns;
             const h = image.naturalHeight / rows;
-            ctx.drawImage(image, column * w, row * h, w, h, 0, 0, width, height);
+            const baseline = LD.ATLAS_BASELINES?.[id]?.[row]?.[column] ?? 1;
+            const offsetY = height - Math.round(baseline * height);
+            ctx.drawImage(image, column * w, row * h, w, h, 0, offsetY, width, height);
             frames.set(key, canvas);
         }
         return frames.get(key);

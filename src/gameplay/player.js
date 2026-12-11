@@ -195,8 +195,9 @@ LD.Player = (() => {
         } else if (ab.id === 'ancient_pulse') {
             LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#48c9e8', 22, 220);
             const reg = LD.World.region;
-            for (const m of (reg.mechanisms || [])) {
-                if (Math.hypot((p.x + p.w / 2) - m.x, (p.y + p.h / 2) - m.y) < 160) {
+            for (const m of (reg?.mechanisms || [])) {
+                const position = LD.World.getObjectBounds(m, 'mechanism');
+                if (Math.hypot((p.x + p.w / 2) - position.x, (p.y + p.h / 2) - position.y) < 160) {
                     LD.World.activateMechanism(m);
                 }
             }
@@ -262,15 +263,15 @@ LD.Player = (() => {
         if (p.hp <= 0) {
             p.dead = true;
             p.deathStarted = p.animTime;
-            setTimeout(() => {
-                if (p.dead && LD.Engine.state.mode === 'playing') LD.UI.openDeathModal();
-            }, 900);
         }
     }
 
     function update(dt) {
         p.animTime += dt;
-        if (p.dead) return;
+        if (p.dead) {
+            if (p.animTime - p.deathStarted >= 0.9) LD.UI.openDeathModal();
+            return;
+        }
 
         // Passive regens
         p.stamina = Math.min(p.maxStamina, p.stamina + (p.blocking ? 10 : 28) * dt);

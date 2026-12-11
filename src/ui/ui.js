@@ -120,6 +120,7 @@ LD.UI = (() => {
     }
 
     function showGameUI() {
+        updateHUD();
         mainMenu.classList.add('hidden');
         hud.classList.remove('hidden');
         closeModal();
@@ -145,6 +146,7 @@ LD.UI = (() => {
     }
 
     function openPanel(panelName) {
+        disposeCustomModal();
         activePanel = panelName;
         document.getElementById('modalContainer').dataset.panel = panelName;
         LD.Engine.setMode(panelName === 'pause' ? 'paused' : 'modal');
@@ -167,6 +169,7 @@ LD.UI = (() => {
     }
 
     function openCustomModal(title, renderFn, onCloseFn = null) {
+        disposeCustomModal();
         activePanel = 'custom';
         document.getElementById('modalContainer').dataset.panel = 'custom';
         customOnClose = onCloseFn;
@@ -175,6 +178,12 @@ LD.UI = (() => {
         modalTabs.innerHTML = `<span style="font-weight:700;color:#f5b942">${title}</span>`;
         modalBody.innerHTML = '';
         renderFn(modalBody);
+    }
+
+    function disposeCustomModal() {
+        const cleanup = customOnClose;
+        customOnClose = null;
+        if (cleanup) cleanup();
     }
 
     const GAME_TABS = [
@@ -740,7 +749,9 @@ LD.UI = (() => {
         LD.Audio.playSFX('ui');
         closeModal();
     };
-    document.getElementById('btnHudPause').onclick = () => openPause();
+    document.getElementById('btnHudPause').onclick = () => {
+        if (LD.Engine.state.mode === 'playing' && !LD.Player.dead) openPause();
+    };
     const talkBtn = document.getElementById('btnHudTalk');
     if (talkBtn) {
         talkBtn.onclick = () => {
@@ -751,7 +762,9 @@ LD.UI = (() => {
         };
     }
     document.querySelectorAll('.hud-btn[data-panel]').forEach(btn => {
-        btn.onclick = () => openPanel(btn.dataset.panel);
+        btn.onclick = () => {
+            if (LD.Engine.state.mode === 'playing' && !LD.Player.dead) openPanel(btn.dataset.panel);
+        };
     });
     document.getElementById('hudWeaponSlot').onclick = () => {
         if (LD.Engine.state.mode === 'playing' && !LD.Player.dead) LD.Inventory.cycleWeapon();

@@ -4,11 +4,27 @@ window.LD = window.LD || {};
 LD.Puzzles = (() => {
     let activeMech = null;
     let freqAnim = null;
+    const timers = new Set();
+
+    function schedule(callback, delay) {
+        const mechanism = activeMech;
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            if (activeMech === mechanism && mechanism) callback();
+        }, delay);
+        timers.add(timer);
+        return timer;
+    }
+
+    function clearTimers() {
+        for (const timer of timers) clearTimeout(timer);
+        timers.clear();
+    }
 
     function open(mechanism) {
-        activeMech = mechanism;
-        LD.Audio.playMusic('puzzle');
         LD.UI.openCustomModal(mechanism.puzzleTitle || 'Ancient Mechanism', (body) => {
+            activeMech = mechanism;
+            LD.Audio.playMusic('puzzle');
             const type = mechanism.puzzleType || 'circuit';
             if (type === 'circuit') renderCircuitPuzzle(body);
             else if (type === 'frequency') renderFrequencyPuzzle(body);
@@ -16,6 +32,7 @@ LD.Puzzles = (() => {
             else if (type === 'prism') renderPrismPuzzle(body);
             else if (type === 'balance') renderBalancePuzzle(body);
         }, () => {
+            clearTimers();
             if (freqAnim) cancelAnimationFrame(freqAnim);
             freqAnim = null;
             activeMech = null;
@@ -148,7 +165,7 @@ LD.Puzzles = (() => {
             if (ok) {
                 status.textContent = 'CIRCUIT COMPLETE! Power Restored!';
                 status.style.color = '#4ade80';
-                setTimeout(solve, 550);
+                schedule(solve, 550);
             } else {
                 status.textContent = 'Power Flow: Routing...';
             }
@@ -222,7 +239,7 @@ LD.Puzzles = (() => {
                 matchEl.textContent = 'RESONANCE LOCKED (100%)!';
                 matchEl.style.color = '#4ade80';
                 LD.Audio.playSFX('solar');
-                setTimeout(solve, 550);
+                schedule(solve, 550);
                 return;
             }
             freqAnim = requestAnimationFrame(tick);
@@ -274,13 +291,13 @@ LD.Puzzles = (() => {
                         locked = true;
                         status.textContent = 'CODE ACCEPTED!';
                         status.style.color = '#4ade80';
-                        setTimeout(solve, 500);
+                        schedule(solve, 500);
                     }
                 } else {
                     inputIdx = 0;
                     status.textContent = 'Mismatch! Replaying pattern...';
                     status.style.color = '#fb7185';
-                    setTimeout(playPattern, 650);
+                    schedule(playPattern, 650);
                 }
             };
             grid.appendChild(b);
@@ -292,19 +309,20 @@ LD.Puzzles = (() => {
             if (!b) return;
             b.classList.add('lit');
             LD.Audio.playSFX(idx % 2 === 0 ? 'solar' : 'loot');
-            setTimeout(() => b.classList.remove('lit'), 320);
+            schedule(() => b.classList.remove('lit'), 320);
         }
 
         function playPattern() {
+            clearTimers();
             locked = true;
             inputIdx = 0;
             status.style.color = '#facc15';
             status.textContent = 'Watch closely...';
             seq.forEach((id, step) => {
-                setTimeout(() => {
+                schedule(() => {
                     flash(id);
                     if (step === seq.length - 1) {
-                        setTimeout(() => {
+                        schedule(() => {
                             locked = false;
                             status.textContent = 'Your turn! Enter the 4-rune code.';
                         }, 360);
@@ -408,7 +426,7 @@ LD.Puzzles = (() => {
             if (res.hit) {
                 status.textContent = 'BEAM ALIGNED!';
                 status.style.color = '#4ade80';
-                setTimeout(solve, 550);
+                schedule(solve, 550);
             }
         }
 
@@ -467,7 +485,7 @@ LD.Puzzles = (() => {
             if (leftSum === 5 && rightSum === 5 && topSum === 4) {
                 status.textContent = 'RUNE SCALE HARMONIZED!';
                 status.style.color = '#4ade80';
-                setTimeout(solve, 550);
+                schedule(solve, 550);
             }
         }
         draw();

@@ -3,12 +3,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 (async () => {
+ const server=await require('./helpers/browser-server.cjs').startServer();
  const browser = await chromium.launch({ channel: 'chrome', headless: true });
  try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('http://localhost:8000');
+  await page.goto(server.url);
   await page.evaluate(() => LD.Art.ready);
   const report = await page.evaluate(() => {
    const fingerprint = canvas => canvas.toDataURL();
@@ -49,5 +50,5 @@ const fs = require('node:fs');
   await page.screenshot({path:'test-results/pixel-game.png'});
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify(report,null,2));
- } finally { await browser.close(); }
+ } finally { await browser.close(); await server.close(); }
 })().catch(e => {console.error(e); process.exitCode=1;});

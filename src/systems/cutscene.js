@@ -80,6 +80,7 @@ LD.Cutscene = (() => {
         let idx = 0;
         const textEl = document.getElementById('cutsceneText');
         const nextBtn = document.getElementById('btnCutsceneNext');
+        nextBtn.disabled = false;
 
         function show() {
             const s = slides[idx];
@@ -94,6 +95,7 @@ LD.Cutscene = (() => {
             if (idx < slides.length) {
                 show();
             } else if (sleepEffect) {
+                nextBtn.disabled = true;
                 el.classList.add('eyes-closing');
                 LD.Audio.playSFX('solar');
                 setTimeout(() => {

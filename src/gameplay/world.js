@@ -96,6 +96,11 @@ LD.World = (() => {
         p.y = reg.spawn.y;
         p.vx = 0;
         p.vy = 0;
+        state.nearbyInteractable = null;
+        LD.UI.setInteractPrompt(null);
+        const camera = LD.Engine.state.camera;
+        camera.x = Math.max(0, Math.min(Math.max(0, reg.width - camera.w), p.x + p.w / 2 - camera.w / 2));
+        camera.y = Math.max(0, Math.min(Math.max(0, reg.height - camera.h), p.y + p.h / 2 - camera.h * 0.62));
 
         LD.UI.showRegionBanner(reg.name, `${reg.subtitle} · ${state.dayRemaining} Day${state.dayRemaining === 1 ? '' : 's'} Remaining`);
         LD.Audio.playMusic(reg.music || 'explore_forest');
@@ -123,6 +128,23 @@ LD.World = (() => {
         state.groundLoot.push({ x, y, vy: -190, vx: (Math.random() - 0.5) * 90, itemId, shards });
     }
 
+    function surfaceY(x, referenceY, region = state.region) {
+        if (!region) return referenceY;
+        const surfaces = (region.platforms || []).filter(platform => x >= platform.x && x <= platform.x + platform.w);
+        return surfaces.reduce((best, platform) => Math.abs(platform.y - referenceY) < Math.abs(best - referenceY) ? platform.y : best, region.groundY);
+    }
+
+    function getObjectBounds(object, kind) {
+        const size = kind === 'mechanism' ? [64, 80] : kind === 'chest' ? [52, 52]
+            : kind === 'station' ? [88, 88] : kind === 'npc'
+            ? (['argos_npc', 'solara_npc', 'nyx_npc'].includes(object.sprite) ? [144, 144]
+                : ['pip_npc', 'bzz7_npc'].includes(object.sprite) ? [48, 48] : [64, 64])
+            : object.type === 'portal' ? [96, 96] : [72, 72];
+        const offset = { mechanism: 58, chest: 34, station: 52, npc: 64 }[kind] ?? 54;
+        const baseline = surfaceY(object.x, object.y + offset);
+        return { x: object.x, y: baseline - size[1] / 2, baseline, width: size[0], height: size[1] };
+    }
+
     function getNearestInteractable() {
         const reg = state.region;
         if (!reg) return null;
@@ -132,7 +154,8 @@ LD.World = (() => {
         let bestDist = 78;
 
         for (const it of reg.interactables || []) {
-            const d = Math.hypot(px - it.x, py - it.y);
+            const position = getObjectBounds(it, 'interactable');
+            const d = Math.hypot(px - position.x, py - position.y);
             if (d < bestDist) {
                 bestDist = d;
                 best = { kind: 'interactable', data: it, label: `[E] ${it.label}` };
@@ -140,7 +163,8 @@ LD.World = (() => {
         }
         for (const npc of reg.npcs || []) {
             if (npc.requiresFlag && !state.flags[npc.requiresFlag]) continue;
-            const d = Math.hypot(px - npc.x, py - npc.y);
+            const position = getObjectBounds(npc, 'npc');
+            const d = Math.hypot(px - position.x, py - position.y);
             if (d < bestDist) {
                 bestDist = d;
                 best = { kind: 'npc', data: npc, label: `[E] Talk to ${npc.name}` };
@@ -148,7 +172,8 @@ LD.World = (() => {
         }
         for (const ch of reg.chests || []) {
             if (state.openedChests.includes(ch.id)) continue;
-            const d = Math.hypot(px - ch.x, py - ch.y);
+            const position = getObjectBounds(ch, 'chest');
+            const d = Math.hypot(px - position.x, py - position.y);
             if (d < bestDist) {
                 bestDist = d;
                 best = { kind: 'chest', data: ch, label: `[E] Open ${ch.isSecret ? 'Secret Cache' : 'Chest'}` };
@@ -156,7 +181,8 @@ LD.World = (() => {
         }
         for (const m of reg.mechanisms || []) {
             if (state.activatedMechanisms.includes(m.id)) continue;
-            const d = Math.hypot(px - m.x, py - m.y);
+            const position = getObjectBounds(m, 'mechanism');
+            const d = Math.hypot(px - position.x, py - position.y);
             if (d < bestDist) {
                 bestDist = d;
                 best = { kind: 'mechanism', data: m, label: `[E] ${m.label}` };
@@ -247,6 +273,18 @@ LD.World = (() => {
             return true;
         }
         return false;
+    }
+
+    function activateMechanism(m) {
+        if (!m || state.activatedMechanisms.includes(m.id)) return false;
+        // Resonator hits reveal puzzle nodes; only solving their puzzle awards progress.
+        if (m.type === 'puzzle_node') {
+            const position = getObjectBounds(m, 'mechanism');
+            LD.Engine.spawnBurst(position.x, position.y, '#48c9e8', 6, 80);
+            return false;
+        }
+        completeMechanismPuzzle(m);
+        return true;
     }
 
     function completeMechanismPuzzle(m) {
@@ -474,7 +512,8 @@ LD.World = (() => {
         if (reg.id === 'hq') {
             for (const st of LD.HQ_STATIONS) {
                 const lvl = state.hqLevels[st.id] || 0;
-                const stationArt = LD.Art.drawProp(ctx, st.id.includes('forge') ? 'crafting_bench' : 'terminal', st.x, st.y + 52, 88, 88, time);
+                const position = getObjectBounds(st, 'station');
+                const stationArt = LD.Art.drawProp(ctx, st.id === 'workshop' ? 'crafting_bench' : 'terminal', st.x, position.baseline, 88, 88, time);
                 if (!stationArt) {
                 ctx.fillStyle = lvl > 0 ? '#1e3a5f' : '#1b2030';
                 ctx.fillRect(st.x - 36, st.y - 34, 72, 86);
@@ -503,9 +542,12 @@ LD.World = (() => {
             const done = state.activatedMechanisms.includes(m.id);
             ctx.save();
             if (done) ctx.filter = 'hue-rotate(55deg) brightness(1.25)';
-            const mechanismArt = LD.Art.drawProp(ctx, m.puzzleType ? 'terminal' : 'pillar', m.x, m.y + 58, 64, 80, time);
+            const position = getObjectBounds(m, 'mechanism');
+            const mechanismArt = LD.Art.drawProp(ctx, m.puzzleType ? 'terminal' : 'pillar', m.x, position.baseline, 64, 80, time);
             ctx.restore();
             if (mechanismArt) continue;
+            ctx.save();
+            ctx.translate(0, position.baseline - (m.y + 34));
             glow(m.x, m.y, done ? '#4ade80' : '#38bdf8', 32);
             ctx.fillStyle = done ? '#14532d' : '#1e293b';
             ctx.fillRect(m.x - 16, m.y - 26, 32, 60);
@@ -514,25 +556,34 @@ LD.World = (() => {
             ctx.strokeRect(m.x - 16, m.y - 26, 32, 60);
             ctx.fillStyle = done ? '#4ade80' : '#facc15';
             ctx.fillRect(m.x - 6, m.y - 14, 12, 12);
+            ctx.restore();
         }
 
         // Chests
         for (const ch of reg.chests || []) {
             const opened = state.openedChests.includes(ch.id);
-            if (LD.Art.drawProp(ctx, opened ? 'open' : 'closed', ch.x, ch.y + 22, 52, 52, time)) continue;
+            const position = getObjectBounds(ch, 'chest');
+            if (LD.Art.drawProp(ctx, opened ? 'open' : 'closed', ch.x, position.baseline, 52, 52, time)) continue;
+            ctx.save();
+            ctx.translate(0, position.baseline - (ch.y + 22));
             if (!opened) glow(ch.x, ch.y + 6, ch.isSecret ? '#c084fc' : '#facc15', 24);
             ctx.fillStyle = opened ? '#334155' : (ch.isSecret ? '#7e22ce' : '#92400e');
             ctx.fillRect(ch.x - 16, ch.y, 32, 22);
             ctx.fillStyle = opened ? '#64748b' : '#facc15';
             ctx.fillRect(ch.x - 16, ch.y, 32, 5);
             ctx.fillRect(ch.x - 3, ch.y + 7, 6, 6);
+            ctx.restore();
         }
 
         // Interactables
         for (const it of reg.interactables || []) {
             const propType = ['portal', 'shrine', 'crafting_bench', 'lore'].includes(it.type) ? it.type : 'terminal';
             const propSize = it.type === 'portal' ? 96 : 72;
-            if (LD.Art.drawProp(ctx, propType, it.x, it.y + 32, propSize, propSize, time)) continue;
+            const position = getObjectBounds(it, 'interactable');
+            if (LD.Art.drawProp(ctx, propType, it.x, position.baseline, propSize, propSize, time)) continue;
+            ctx.save();
+            const fallbackBottom = it.type === 'portal' ? 38 : it.type === 'lore' ? 18 : 28;
+            ctx.translate(0, position.baseline - (it.y + fallbackBottom));
             if (it.type === 'portal') {
                 glow(it.x, it.y, '#38bdf8', 42);
                 ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
@@ -565,17 +616,19 @@ LD.World = (() => {
                 ctx.fillStyle = '#0f172a';
                 ctx.fillRect(it.x - 10, it.y - 14, 20, 14);
             }
+            ctx.restore();
         }
 
         // NPCs
         for (const npc of reg.npcs || []) {
             if (npc.requiresFlag && !state.flags[npc.requiresFlag]) continue;
             const spr = LD.Sprites.getNpcSprite(npc.sprite, Math.floor(time * 5 + npc.x * 0.01) % 4);
-            ctx.drawImage(spr, Math.round(npc.x - spr.width / 2), Math.round(npc.y + 64 - spr.height));
+            const position = getObjectBounds(npc, 'npc');
+            ctx.drawImage(spr, Math.round(npc.x - spr.width / 2), Math.round(position.baseline - spr.height));
             ctx.fillStyle = '#facc15';
             ctx.font = 'bold 12px monospace';
             ctx.textAlign = 'center';
-            ctx.fillText(npc.name, npc.x, npc.y - spr.height + 56);
+            ctx.fillText(npc.name, npc.x, position.baseline - spr.height - 8);
             ctx.textAlign = 'left';
         }
 
@@ -584,7 +637,8 @@ LD.World = (() => {
         state.companions.forEach((cid, idx) => {
             const offset = (idx + 1) * 44 * -p.facing;
             const cx = Math.round(p.x + p.w / 2 + offset);
-            const cy = Math.round(p.y + p.h + Math.sin(time * 5 + idx) * 4);
+            const floor = surfaceY(cx, p.y + p.h);
+            const cy = Math.round(floor - (cid === 'bzz7' ? 22 + Math.sin(time * 5 + idx) * 3 : 0));
             const spr = LD.Sprites.getEnemySprite(cid === 'pip' ? 'pip_slime' : 'stray_drone', Math.floor(time * 7) % 4);
             ctx.drawImage(spr, cx - 18, cy - 36, 36, 36);
         });
@@ -608,8 +662,11 @@ LD.World = (() => {
         recruitCompanion,
         recalcCorruption,
         loadRegion,
+        surfaceY,
+        getObjectBounds,
         dropLoot,
         interact,
+        activateMechanism,
         completeMechanismPuzzle,
         update,
         renderMenuSky,
