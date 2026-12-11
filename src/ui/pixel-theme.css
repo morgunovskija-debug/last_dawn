@@ -235,4 +235,9 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
     .menu-divider { margin: 14px 0; }
     .menu-buttons { gap: 7px; }
     .menu-buttons .btn { min-height: 39px; padding: 5px 14px; }
-    .menu-hint { ma
+    .menu-hint { margin-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .menu-panel, .menu-embers, .dialogue-box { animation: none; }
+    *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}

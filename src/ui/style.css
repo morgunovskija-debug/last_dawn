@@ -626,7 +626,7 @@ html, body {
     .dialogue-box { max-height: calc(100dvh - 24px); }
     .dialogue-content, .final-decision .dialogue-content { padding: 22px 18px; }
     .final-decision .dialogue-visual { display: none; }
-    .final-decision .dialogue-box { background: linear-gradient(110deg, #0c121bf5, #101720ee), url('../../assets/art/solaris-decision.png') center / cover; }
+    .final-decision .dialogue-box { background: linear-gradient(110deg, #0c121bf5, #101720ee), url('../../assets/art/pixel-solaris-decision.png') center / cover; }
     .dlg-speaker, .final-decision .dlg-speaker { font-size: 24px; }
     .dlg-choice-btn { gap: 10px; padding: 12px; }
     .dlg-choice-title { font-size: 12px; }
