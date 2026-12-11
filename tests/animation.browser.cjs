@@ -38,7 +38,7 @@ const fs = require('node:fs');
    return { results, loaded: Object.keys(LD.Art.images), t };
   });
   for (const [id,count] of Object.entries(report.results)) assert.equal(count,4,id+' needs distinct frames');
-  assert.equal(report.loaded.length,13);
+  assert.equal(report.loaded.length,14);
   await page.evaluate(() => { LD.Engine.state.mode='paused'; });
   const before = await page.evaluate(() => LD.World.state.stormTimer);
   await page.waitForTimeout(300);

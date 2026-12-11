@@ -7,7 +7,7 @@ LD.Art = (() => {
     const files = {
         hero: 'pixel-hero.png', status: 'pixel-hero-status.png', actors: 'pixel-enemies.png',
         bosses: 'pixel-bosses.png', props: 'pixel-props.png', npcs: 'pixel-npcs.png',
-        hud: 'pixel-hud-icons.png',
+        hud: 'pixel-hud-icons.png', runes: 'pixel-puzzle-runes.png',
         bg_lab: 'pixel-bg-lab.png', bg_wilds: 'pixel-bg-wilds.png',
         bg_desert: 'pixel-bg-desert.png', bg_cavern: 'pixel-bg-cavern.png',
         bg_city: 'pixel-bg-city.png', bg_core: 'pixel-bg-core.png'
@@ -61,5 +61,9 @@ LD.Art = (() => {
         return new URL(files[backgroundId(regionId)], base).href;
     }
 
-    return { images, ready, frame, drawProp, backgroundId, backgroundUrl };
+    function assetUrl(id) {
+        return files[id] ? new URL(files[id], base).href : null;
+    }
+
+    return { images, ready, frame, drawProp, backgroundId, backgroundUrl, assetUrl };
 })();

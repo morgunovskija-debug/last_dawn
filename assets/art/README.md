@@ -46,6 +46,14 @@ All assets were generated with the built-in `image_gen` tool.
 | `pixel-panel-frame.png` | Nine-slice frame shared by menus, dialogue and HUD |
 | `pixel-solaris-decision.png` | Final-choice dialogue portrait |
 | `pixel-hud-icons.png` | 4 × 4 weapon, potion, ability and currency icons |
+| `pixel-puzzle-runes.png` | 4 × 2 puzzle objects: crystal weights 1–4, then Sun/Prism/Leaf/Moon memory medallions |
+
+Crystal weights and memory medallions use CSS atlas cells, so images appear even
+if a puzzle opens while the artwork is loading. Numeric weights and position
+labels remain live, accessible text. Exact built-in ImageGen prompt:
+[pixel-puzzle-prompts.json](pixel-puzzle-prompts.json).
+Run `node tests/puzzles.browser.cjs` to check the art, selection/swapping,
+solution rewards, memory icons and mobile layout.
 
 Landscapes render through cached 640 × 360 buffers with nearest-neighbor scaling,
 camera parallax and square motes driven by simulation time. The six landscapes

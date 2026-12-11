@@ -242,3 +242,42 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
     .menu-panel, .menu-embers, .dialogue-box { animation: none; }
     *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* Generated crystal weights and memory medallions. Values remain live text. */
+.puzzle-object-icon {
+    display: block;
+    width: 96px;
+    height: 96px;
+    flex-shrink: 0;
+    margin: 0 auto;
+    background-repeat: no-repeat;
+    background-size: 400% 200%;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+.bal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 376px); gap: 12px; }
+.bal-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 10px 10px;
+    min-height: 166px;
+    background: #14213a;
+    border: 2px solid #4b6385;
+}
+.bal-btn .small-note { font-size: 17px; color: #bdccdc; }
+.rune-weight { font: 30px/1 var(--pixel-font); color: var(--rune-color, #ffce6a); text-shadow: 2px 2px #040a17; }
+.bal-btn:hover:not(:disabled) { background: #21334d; border-color: var(--rune-color); }
+.bal-btn.selected { border-color: var(--rune-color); background: #233b53; outline: 2px solid var(--rune-color); outline-offset: 2px; }
+.bal-btn.selected .puzzle-object-icon { filter: brightness(1.2); transform: translateY(-2px); }
+.bal-btn:disabled { cursor: default; border-color: #7bd9a2; }
+.seq-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 19px; }
+.seq-btn.lit .puzzle-object-icon { filter: brightness(1.7); }
+#balStatus { max-width: 100%; line-height: 1.4; }
+@media (max-width: 640px) {
+    .puzzle-object-icon { width: 80px; height: 80px; }
+    .bal-btn { min-height: 148px; padding: 10px 6px; }
+    .bal-grid { gap: 10px; }
+    .seq-btn { padding: 10px; font-size: 17px; }
+}

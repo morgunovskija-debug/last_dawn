@@ -21,6 +21,16 @@ LD.Puzzles = (() => {
         timers.clear();
     }
 
+    function runeIcon(column, row) {
+        const icon = document.createElement('span');
+        icon.className = 'puzzle-object-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        // CSS atlas cells display automatically even when artwork is still loading.
+        icon.style.backgroundImage = `url("${LD.Art.assetUrl('runes')}")`;
+        icon.style.backgroundPosition = `${column * 100 / 3}% ${row * 100}%`;
+        return icon;
+    }
+
     function open(mechanism) {
         LD.UI.openCustomModal(mechanism.puzzleTitle || 'Ancient Mechanism', (body) => {
             activeMech = mechanism;
@@ -281,6 +291,7 @@ LD.Puzzles = (() => {
             b.style.borderColor = r.color;
             b.style.color = r.color;
             b.textContent = r.label;
+            b.prepend(runeIcon(r.id, 1));
             b.onclick = () => {
                 if (locked) return;
                 flash(r.id);
@@ -442,11 +453,12 @@ LD.Puzzles = (() => {
         draw();
     }
 
-    // 5. ANCIENT RUNE BALANCE PUZZLE (Place values 1..4 on two sides to equal target sum 7 & 3? Simple intuitive 2x2 magic balance)
+    // 5. ANCIENT RUNE BALANCE PUZZLE
     function renderBalancePuzzle(body) {
-        // 4 Rune Weights [1, 2, 3, 4] placed into 4 pedestals so Left Arm (A+B) == 5 AND Right Arm (C+D) == 5, with A*2 + C == 7!
+        // Both columns total 5; the top row totals 4.
         let slots = [1, 3, 2, 4]; // player swaps any two slots!
         let selected = null;
+        let solved = false;
 
         body.innerHTML = `
             <div class="puzzle-wrap">
@@ -456,6 +468,7 @@ LD.Puzzles = (() => {
             </div>`;
         const grid = body.querySelector('#balGrid');
         const status = body.querySelector('#balStatus');
+        status.setAttribute('aria-live', 'polite');
 
         function draw() {
             grid.innerHTML = '';
@@ -463,8 +476,13 @@ LD.Puzzles = (() => {
             slots.forEach((val, idx) => {
                 const btn = document.createElement('button');
                 btn.className = `bal-btn ${selected === idx ? 'selected' : ''}`;
-                btn.innerHTML = `<div class="small-note">${labels[idx]}</div><div style="font-size:1.5rem;color:#facc15">${val}</div>`;
+                btn.setAttribute('aria-label', `${labels[idx]}, crystal weight ${val}`);
+                btn.setAttribute('aria-pressed', String(selected === idx));
+                btn.style.setProperty('--rune-color', ['#ffcb64', '#6cdeef', '#86de8b', '#c995ff'][val - 1]);
+                btn.innerHTML = `<span class="small-note">${labels[idx]}</span><strong class="rune-weight">${val}</strong>`;
+                btn.insertBefore(runeIcon(val - 1, 0), btn.lastElementChild);
                 btn.onclick = () => {
+                    if (solved) return;
                     LD.Audio.playSFX('ui');
                     if (selected === null) {
                         selected = idx;
@@ -475,6 +493,7 @@ LD.Puzzles = (() => {
                         selected = null;
                     }
                     draw();
+                    grid.children[idx]?.focus({ preventScroll: true });
                 };
                 grid.appendChild(btn);
             });
@@ -483,6 +502,8 @@ LD.Puzzles = (() => {
             const topSum = slots[0] + slots[1];
             status.textContent = `Left Pair: ${leftSum}/5 · Right Pair: ${rightSum}/5 · Top Row: ${topSum}/4`;
             if (leftSum === 5 && rightSum === 5 && topSum === 4) {
+                solved = true;
+                for (const button of grid.children) button.disabled = true;
                 status.textContent = 'RUNE SCALE HARMONIZED!';
                 status.style.color = '#4ade80';
                 schedule(solve, 550);
