@@ -12,6 +12,7 @@ new runtime dependencies.
 | O | Companion bond levels, personal quests and conversations |
 | V | Pip's Moss Mend: heal and short protective ward |
 | B | Bzz-7's Resonance Scan: reveal weaknesses and briefly stun nearby enemies |
+| T | Talk/ACT with nearby enemies; each ACT starts a damage-required round |
 | Hold K for at least 0.45 seconds, release | Charged strike; releasing early performs a normal heavy attack |
 | J, J, K within two seconds between attacks | Dawn Cleave finisher |
 | Q, then J within 1.6 seconds | Resonant Edge, effective against Void Harbingers |
@@ -44,18 +45,28 @@ Collections list solved runes, recovered documents and discovered secret caches.
 
 | Enemy | Attack | Weakness |
 | --- | --- | --- |
-| Corrupted Hound | Marked forward lunge | Spear or bow piercing attacks |
-| Ancient Sentinel | Shield bash | Heavy/charged attacks |
-| Solar Wisp | Aimed bolt | Aerial attacks |
+| Corrupted Hound | Long forward lunge | Spear or bow piercing attacks |
+| Ancient Sentinel | Advancing shield bash | Heavy/charged attacks |
+| Solar Wisp | Two-shot solar volley | Aerial attacks |
 | Shadow Lurker | Blink to a marked position | Solar abilities |
 | Ash Raider | Two cuts with a second warning | Parry riposte |
-| Elite Warden | Ground slam that can be jumped | Heavy/charged attacks |
-| Solar Titan | Arcing mortar | Solar abilities |
-| Void Harbinger | Three-shot fan | Resonant Edge |
+| Elite Warden | Ground slam with two floor waves | Heavy/charged attacks |
+| Solar Titan | Three arcing mortar shots | Solar abilities |
+| Void Harbinger | Five-shot fan with dodge gaps | Resonant Edge |
 
 `src/gameplay/enemy-tactics.js` defines windup, cooldown, targeting and weaknesses.
-Every hostile attack has a visible windup. Targeted attacks commit to the marked
-position, giving the player time to move. Starter companions retain timid behavior.
+Every hostile attack has a visible, marked windup. Getting hit delays an attack,
+while a heavy stagger or parry can interrupt it. Hostiles have more health, hit
+harder and recover faster than before; starter companions retain timid behavior.
+
+## Enemy talk and surrender
+
+Press T near an enemy to choose one ACT. The panel closes after that choice, and
+the enemy shows how much HP damage is needed before another ACT becomes available.
+Each round requires 10% of the enemy's maximum HP, with a 6 HP minimum. Use at
+least two ACTs; after reaching full Mercy, complete the damage round and press T
+to spare. Bosses use the same loop with a 20 HP minimum per damage round. The
+starter duo can still be talked to from the beginning.
 
 ## Companion development
 

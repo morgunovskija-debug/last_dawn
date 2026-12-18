@@ -54,7 +54,8 @@ LD.SaveSystem = (() => {
                 dayRemaining: w.dayRemaining,
                 corruption: w.corruption,
                 openedChests: [...w.openedChests],
-                activatedMechanisms: [...w.activatedMechanisms]
+                activatedMechanisms: [...w.activatedMechanisms],
+                resolvedEnemies: [...w.resolvedEnemies]
             }
         };
     }
@@ -84,7 +85,7 @@ LD.SaveSystem = (() => {
                 || !LD.REGIONS[data.regionId]
                 || (data.inventory.items !== undefined && (!Array.isArray(data.inventory.items)
                     || data.inventory.items.some(item => !isRecord(item) || !LD.ITEMS[item.id] || !Number.isFinite(item.qty) || item.qty <= 0)))
-                || ['openedChests', 'activatedMechanisms', 'companions', 'unlockedRegions'].some(key => data.world[key] !== undefined && !Array.isArray(data.world[key]))
+                || ['openedChests', 'activatedMechanisms', 'resolvedEnemies', 'companions', 'unlockedRegions'].some(key => data.world[key] !== undefined && !Array.isArray(data.world[key]))
                 || (data.inventory.equipped !== undefined && !isRecord(data.inventory.equipped))
                 || (data.inventory.documents !== undefined && !Array.isArray(data.inventory.documents))
                 || (data.world.flags !== undefined && !isRecord(data.world.flags))
@@ -133,6 +134,7 @@ LD.SaveSystem = (() => {
         w.corruption = typeof data.world.corruption === 'number' ? data.world.corruption : 28;
         w.openedChests = data.world.openedChests || [];
         w.activatedMechanisms = data.world.activatedMechanisms || [];
+        w.resolvedEnemies = data.world.resolvedEnemies || [];
 
         // Restore Quests
         LD.Quests.state.active = (data.quests && data.quests.active) || {};

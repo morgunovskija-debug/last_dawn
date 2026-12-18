@@ -1,13 +1,13 @@
 window.LD = window.LD || {};
 
 LD.HQ_STATIONS = [
-    { id: 'workshop',  name: 'Workshop',            x: 190,  y: 448, maxLvl: 3, cost: [40, 90, 160],   bonus: '+6 ATK per level; unlocks crafting bonus' },
-    { id: 'research',  name: 'Research Lab',        x: 370,  y: 448, maxLvl: 3, cost: [45, 95, 170],   bonus: '+15 Max Solar & reduces Resonator cost' },
-    { id: 'training',  name: 'Training Area',       x: 550,  y: 448, maxLvl: 3, cost: [40, 85, 150],   bonus: '+15 Max Stamina & +4% Crit per level' },
-    { id: 'medical',   name: 'Medical Station',     x: 740,  y: 448, maxLvl: 3, cost: [35, 80, 140],   bonus: '+25 Max HP & free full heal at HQ' },
-    { id: 'reactor',   name: 'Solar Reactor',       x: 930,  y: 448, maxLvl: 3, cost: [60, 120, 200],  bonus: 'Reduces Solar Corruption & powers HQ' },
-    { id: 'archive',   name: 'Archive',             x: 1120, y: 448, maxLvl: 3, cost: [40, 90, 160],   bonus: 'Reveals hidden secrets & XP +10%/lvl' },
-    { id: 'defenses',  name: 'Defensive Structures',x: 1310, y: 448, maxLvl: 3, cost: [50, 110, 190],  bonus: '+3 DEF per level & shields HQ from storms' }
+    { id: 'workshop',  name: 'Workshop',            x: 190,  y: 448, maxLvl: 5, cost: [60, 115, 175, 230, 280], bonus: '+10 ATK & -6% Crafting cost per level' },
+    { id: 'research',  name: 'Research Lab',        x: 370,  y: 448, maxLvl: 5, cost: [60, 115, 175, 230, 280], bonus: '+25 Max Solar & -10% Resonator cost per level' },
+    { id: 'training',  name: 'Training Area',       x: 550,  y: 448, maxLvl: 5, cost: [55, 110, 165, 220, 270], bonus: '+25 Max Stamina & +6% Crit per level' },
+    { id: 'medical',   name: 'Medical Station',     x: 740,  y: 448, maxLvl: 5, cost: [55, 110, 165, 220, 270], bonus: '+45 Max HP & +0.5 HP/s regen per level' },
+    { id: 'reactor',   name: 'Solar Reactor',       x: 930,  y: 448, maxLvl: 5, cost: [70, 130, 195, 250, 315], bonus: '-8% Corruption & +1.2 Solar/s per level' },
+    { id: 'archive',   name: 'Archive',             x: 1120, y: 448, maxLvl: 5, cost: [55, 110, 165, 220, 270], bonus: '+15% XP & +10% Chest/Loot Shards per level' },
+    { id: 'defenses',  name: 'Defensive Structures',x: 1310, y: 448, maxLvl: 5, cost: [55, 110, 165, 220, 260], bonus: '+6 DEF per level & shields against hazards' }
 ];
 
 LD.REGIONS = {

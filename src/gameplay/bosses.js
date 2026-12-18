@@ -60,6 +60,10 @@ LD.Bosses = (() => {
             vx: 0, vy: 0, facing: -1,
             maxHp: cfg.hp, hp: cfg.hp,
             mercy: 0,
+            actCount: 0,
+            actAwaitingDamage: false,
+            actDamageRequired: Math.max(20, Math.ceil(cfg.hp * 0.1)),
+            damageSinceAct: 0,
             nearlyDead: false,
             pacified: false,
             phase: 1,
@@ -79,16 +83,17 @@ LD.Bosses = (() => {
     function damage(dmg, isCrit) {
         if (!active || active.dead) return;
         active.hp = Math.max(0, active.hp - dmg);
+        recordDamageAfterAct(active, dmg);
         active.hurtTimer = 0.14;
         LD.Audio.playSFX(isCrit ? 'crit' : 'hit');
         LD.Engine.spawnBurst(active.x + active.w / 2, active.y + active.h / 2, isCrit ? '#ffbe42' : '#ff6b6b', 10, 170);
         LD.Engine.spawnText(active.x + active.w / 2, active.y - 12, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffbe42' : '#fff', isCrit ? 20 : 16);
 
         const ratio = active.hp / active.maxHp;
-        if (ratio <= 0.22 && !active.nearlyDead) {
+        if (active.hp > 0 && ratio <= 0.1 && !active.nearlyDead) {
             active.nearlyDead = true;
-            active.telegraph = 'WEAKENED! Press [T] to Help & Spare, OR Keep Attacking to Kill!';
-            LD.UI.toast(`${active.name} is nearly defeated! Press [T] to Help & Spare, or attack to Kill!`);
+            active.telegraph = 'EXHAUSTED! Continue the ACT and damage cycle to spare.';
+            LD.UI.toast(`${active.name} is exhausted, but still needs Mercy and the damage cycle before surrendering.`);
         }
         if (ratio <= 0.35 && active.phase < 3) enterPhase(3);
         else if (ratio <= 0.70 && active.phase < 2) enterPhase(2);
@@ -97,6 +102,23 @@ LD.Bosses = (() => {
         if (active.hp <= 0) {
             onKilled();
         }
+    }
+
+    function recordDamageAfterAct(b, amount) {
+        if (!b.actAwaitingDamage || b.hp <= 0) return;
+        b.damageSinceAct = Math.min(b.actDamageRequired, b.damageSinceAct + amount);
+        if (b.damageSinceAct < b.actDamageRequired) return;
+
+        b.actAwaitingDamage = false;
+        b.actDamageReady = true;
+        const readyToSpare = b.mercy >= 100 && b.actCount >= 2;
+        b.telegraph = readyToSpare
+            ? 'PACIFIED! Press [T] to spare.'
+            : 'OPENING! Press [T] to ACT again.';
+        LD.UI.toast(readyToSpare
+            ? `${b.name} is ready to be spared! Press [T] nearby.`
+            : `${b.name} is open to another ACT. Press [T] nearby.`);
+        LD.UI.updateBossHUD(b);
     }
 
     function enterPhase(nextPhase) {
@@ -112,12 +134,22 @@ LD.Bosses = (() => {
     function openTalk() {
         if (!active || active.dead) return false;
         const b = active;
+        if (b.actAwaitingDamage) {
+            const remaining = Math.max(0, Math.ceil(b.actDamageRequired - b.damageSinceAct));
+            const finishStep = b.mercy >= 100 && b.actCount >= 2 ? ' before you can spare.' : ' before the next ACT.';
+            LD.UI.toast(`${b.name}: deal ${remaining} more HP damage${finishStep}`);
+            return true;
+        }
+        if (b.mercy >= 100 && b.actCount >= 2) {
+            onSpared();
+            return true;
+        }
         const hasHalo = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('mercy_boost');
         const mercyMult = hasHalo ? 1.35 : 1.0;
 
         LD.UI.openCustomModal(`BOSS ACT / MERCY — ${b.name}`, (body) => {
             function draw() {
-                const canSpare = b.mercy >= 100 || b.nearlyDead;
+                const canSpare = b.mercy >= 100 && b.actCount >= 2 && !b.actAwaitingDamage;
                 body.innerHTML = `
                     <div class="act-box">
                         <div class="act-header">
@@ -126,6 +158,7 @@ LD.Bosses = (() => {
                                 <div style="font-weight:700;color:${canSpare ? '#facc15' : '#fff'}">${b.name}</div>
                                 <div class="small-note">HP: ${Math.ceil(b.hp)}/${b.maxHp} · Pacify Resolve: ${Math.min(100, Math.round(b.mercy))}%</div>
                                 <div class="stat-bar stam-bar" style="margin-top:6px"><div class="bar-fill" style="width:${Math.min(100, b.mercy)}%"></div></div>
+                                <div class="act-cycle-note">Choose one ACT, then deal ${b.actDamageRequired} HP damage before another. Use at least two ACTs, then damage once more and press T to spare.</div>
                             </div>
                         </div>
                         <p class="act-reply">"${b.lastReply || (b.nearlyDead ? 'Wounded and kneeling, they await your choice—help them rise, or finish the battle.' : 'They glare across the arena—yet hesitate as your Resonator hums.')}"</p>
@@ -136,7 +169,7 @@ LD.Bosses = (() => {
                 ctx.drawImage(LD.Sprites.getBossSprite(b.id, b.phase, 0), 0, 0, 76, 76);
 
                 const ch = body.querySelector('#bossActChoices');
-                if (!b.nearlyDead && b.mercy < 100) {
+                if (b.mercy < 100 || b.actCount < 2) {
                     for (const act of b.acts) {
                         const btn = document.createElement('button');
                         btn.className = 'dlg-choice-btn';
@@ -144,13 +177,23 @@ LD.Bosses = (() => {
                         btn.onclick = () => {
                             b.mercy = Math.min(100, b.mercy + Math.round(act.mercy * mercyMult));
                             b.lastReply = act.reply;
+                            b.actCount++;
+                            b.actAwaitingDamage = true;
+                            b.actDamageReady = false;
+                            b.damageSinceAct = 0;
+                            b.actDamageRequired = Math.max(20, Math.ceil(b.maxHp * 0.1));
                             b.stateTimer = 1.6;
                             LD.Audio.playSFX('mercy');
                             if (b.mercy >= 100) {
                                 b.pacified = true;
-                                b.telegraph = 'PACIFIED! They no longer want to fight!';
+                                b.telegraph = `PACIFIED! Deal ${b.actDamageRequired} HP damage, then press [T] for ${b.actCount >= 2 ? 'spare' : 'another ACT'}.`;
                             }
-                            draw();
+                            LD.UI.closeModal();
+                            LD.UI.toast(b.mercy >= 100 && b.actCount >= 2
+                                ? `${b.name} is pacified. Deal ${b.actDamageRequired} HP damage, then press [T] to spare.`
+                                : b.mercy >= 100
+                                    ? `${b.name} has full Mercy. Deal ${b.actDamageRequired} HP damage, then press [T] for one more ACT.`
+                                : `${b.name} heard you. Deal ${b.actDamageRequired} HP damage before the next ACT.`);
                         };
                         ch.appendChild(btn);
                     }
@@ -198,7 +241,10 @@ LD.Bosses = (() => {
         if (active.pacified) {
             active.vx = 0;
             active.warnTimer = 0;
-            active.telegraph = 'PACIFIED! Press [T] to Spare & Befriend!';
+            const remaining = Math.max(0, Math.ceil(active.actDamageRequired - active.damageSinceAct));
+            active.telegraph = active.actAwaitingDamage
+                ? `PACIFIED! Deal ${remaining} more HP damage, then press [T] to ${active.actCount >= 2 ? 'spare' : 'ACT again'}.`
+                : active.actCount >= 2 ? 'PACIFIED! Press [T] to spare.' : 'PACIFIED! Press [T] for another ACT.';
             LD.UI.updateBossHUD(active);
             return;
         }
@@ -340,8 +386,8 @@ LD.Bosses = (() => {
         b.dead = true;
         LD.Audio.playSFX('mercy');
         LD.Engine.spawnBurst(b.x + b.w / 2, b.y + b.h / 2, '#facc15', 36, 240);
-        LD.Player.gainXP(b.xp);
-        LD.Inventory.addShards(b.shards);
+        LD.Player.gainXP(Math.round(b.xp * 0.75));
+        LD.Inventory.addShards(Math.round(b.shards * 0.45));
         finishBossQuest(b.id);
         applyBossOutcome(b.id, 'free');
         clear();
@@ -354,8 +400,8 @@ LD.Bosses = (() => {
         b.dead = true;
         LD.Engine.addShake(12, 0.45);
         LD.Engine.spawnBurst(b.x + b.w / 2, b.y + b.h / 2, '#f5b942', 40, 280);
-        LD.Player.gainXP(b.xp);
-        LD.Inventory.addShards(b.shards);
+        LD.Player.gainXP(Math.round(b.xp * 1.85));
+        LD.Inventory.addShards(Math.round(b.shards * 2.7));
         finishBossQuest(b.id);
         applyBossOutcome(b.id, 'kill');
         clear();
@@ -442,11 +488,23 @@ LD.Bosses = (() => {
             ctx.arc(active.x + active.w / 2, active.y + active.h / 2, 62 + Math.sin(active.animTime * 20) * 6, 0, Math.PI * 2);
             ctx.stroke();
         }
-        if (active.nearlyDead || active.pacified) {
-            ctx.fillStyle = '#facc15';
-            ctx.font = 'bold 14px sans-serif';
+        {
+            const progress = Math.floor(active.damageSinceAct || 0);
+            const canSpare = active.mercy >= 100 && active.actCount >= 2;
+            const label = active.actAwaitingDamage
+                ? `DAMAGE ${progress}/${active.actDamageRequired} - ${canSpare ? 'SPARE' : 'ACT'}`
+                : canSpare ? '[T] SPARE' : '[T] ACT';
+            const color = canSpare && !active.actAwaitingDamage ? '#ffe07a' : active.actAwaitingDamage ? '#ffb78d' : '#a9f1dc';
+            ctx.font = '16px "Dawn Pixel", monospace';
             ctx.textAlign = 'center';
-            ctx.fillText(active.pacified ? '[T] SPARE' : '[T] HELP & SPARE', active.x + active.w / 2, active.y - 14);
+            const labelWidth = ctx.measureText(label).width + 16;
+            ctx.fillStyle = '#071222ef';
+            ctx.fillRect(active.x + active.w / 2 - labelWidth / 2, active.y - 42, labelWidth, 22);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(active.x + active.w / 2 - labelWidth / 2, active.y - 42, labelWidth, 22);
+            ctx.fillStyle = color;
+            ctx.fillText(label, active.x + active.w / 2, active.y - 26);
             ctx.textAlign = 'left';
         }
     }

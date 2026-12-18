@@ -165,8 +165,11 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 .dialogue-visual-caption > i { font-size: 16px; }
 .final-decision .dlg-text { font-size: 20px; line-height: 1.35; }
 .final-decision .dlg-speaker { font-size: 34px; }
-.act-header { background: #18253d; border: 2px solid #539eb6; }
+.act-header { border: 2px solid #539eb6; }
 .act-reply { background: #0c1528; font-style: normal; font-size: 21px; border-left: 4px solid #f1be5a; }
+.act-header { background: linear-gradient(135deg, #1a2a43, #101a2d 72%); border-color: #6ea6b1; box-shadow: inset 3px 3px #29405a, 3px 3px #070d1b; }
+.act-portrait { border-color: #f1c15f; box-shadow: 3px 3px #070d1b; }
+.act-cycle-note { margin-top: 7px; color: #a9d8d6; font-size: 16px; line-height: 1.3; }
 .puzzle-status, .cutscene-text { font-size: 22px; }
 .wave-controls label { font-size: 18px; }
 .cutscene-overlay { background: #060c1aef; }

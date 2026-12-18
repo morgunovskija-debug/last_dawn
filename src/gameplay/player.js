@@ -81,18 +81,26 @@ LD.Player = (() => {
         p.hp = p.maxHp; p.stamina = p.maxStamina; p.solar = 60;
     }
 
+    const SKILL_MAX_RANK = 5;
+    const SKILL_SHARD_COSTS = [25, 50, 85, 130, 190];
+
+    function getSkillUpgradeCost(skillId) {
+        const rank = p.skills[skillId] || 0;
+        return rank >= SKILL_MAX_RANK ? null : SKILL_SHARD_COSTS[rank];
+    }
+
     function recalcStats() {
         const eq = LD.Inventory.getEquipmentBonuses();
         const hq = LD.World.state.hqLevels;
         const allyArgos = LD.World.state.flags.argos_ally && LD.World.state.allyTrust.argos >= 40 ? 4 : 0;
 
-        p.maxHp = 110 + (p.level - 1) * 15 + p.skills.vigor * 20 + hq.medical * 25 + eq.hpMax;
-        p.maxStamina = 100 + (p.level - 1) * 5 + hq.training * 15 + eq.stamMax;
-        p.maxSolar = 100 + p.skills.resonatorFlow * 20 + hq.research * 15 + eq.solarMax;
-        p.atk = 10 + (p.level - 1) * 2 + p.skills.mastery * 4 + hq.workshop * 6 + eq.atk;
-        p.def = 2 + (p.level - 1) + p.skills.ironWill * 3 + hq.defenses * 3 + allyArgos + eq.def;
+        p.maxHp = 110 + (p.level - 1) * 15 + p.skills.vigor * 35 + hq.medical * 45 + eq.hpMax;
+        p.maxStamina = 100 + (p.level - 1) * 5 + hq.training * 25 + eq.stamMax;
+        p.maxSolar = 100 + p.skills.resonatorFlow * 30 + hq.research * 25 + eq.solarMax;
+        p.atk = 10 + (p.level - 1) * 2 + p.skills.mastery * 7 + hq.workshop * 10 + eq.atk;
+        p.def = 2 + (p.level - 1) + p.skills.ironWill * 5 + hq.defenses * 6 + allyArgos + eq.def;
         p.speed = 265 + eq.spd;
-        p.crit = Math.min(75, 6 + p.skills.mastery * 3 + hq.training * 4 + eq.crit);
+        p.crit = Math.min(85, 6 + p.skills.mastery * 4 + hq.training * 6 + eq.crit);
 
         p.hp = Math.min(p.hp, p.maxHp);
         p.stamina = Math.min(p.stamina, p.maxStamina);
@@ -109,14 +117,14 @@ LD.Player = (() => {
     }
 
     function gainXP(amount) {
-        const archiveBonus = 1 + (LD.World.state.hqLevels.archive || 0) * 0.1;
+        const archiveBonus = 1 + (LD.World.state.hqLevels.archive || 0) * 0.15;
         const prismBonus = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('chrono_xp') ? 1.2 : 1.0;
         p.xp += Math.round(amount * archiveBonus * prismBonus);
         while (p.xp >= p.xpNext) {
             p.xp -= p.xpNext;
             p.level++;
             p.skillPoints += 2;
-            p.xpNext = Math.round(p.xpNext * 1.35);
+            p.xpNext = Math.round(p.xpNext * 1.38);
             recalcStats();
             p.hp = p.maxHp;
             p.stamina = p.maxStamina;
@@ -128,6 +136,16 @@ LD.Player = (() => {
 
     function upgradeSkill(skillId) {
         if (p.skillPoints <= 0 || !(skillId in p.skills)) return false;
+        const shardCost = getSkillUpgradeCost(skillId);
+        if (shardCost === null) {
+            LD.UI.toast('Skill already at Max Rank (5/5)!');
+            return false;
+        }
+        if (LD.Inventory.shards < shardCost) {
+            LD.UI.toast(`Need ${shardCost} Solar Shards to upgrade this skill!`);
+            return false;
+        }
+        LD.Inventory.addShards(-shardCost);
         p.skillPoints--;
         p.skills[skillId]++;
         recalcStats();
@@ -178,7 +196,8 @@ LD.Player = (() => {
         if (p.dead || LD.Engine.state.mode !== 'playing') return;
         const ab = ABILITIES[p.activeAbilityIdx];
         if (!ab || !p.unlockedAbilities.includes(ab.id)) return;
-        const costMult = Math.max(0.65, 1 - (LD.World.state.hqLevels.research * 0.1));
+        const costMult = Math.max(0.5, 1 - (LD.World.state.hqLevels.research * 0.1));
+        const resDmgMult = 1 + (p.skills.resonatorFlow || 0) * 0.06;
         const cost = Math.round(ab.cost * costMult);
         if (p.solar < cost) {
             LD.Engine.spawnText(p.x + p.w / 2, p.y - 12, 'Low Solar!', '#ff9d76', 13);
@@ -192,7 +211,7 @@ LD.Player = (() => {
         if (ab.id === 'solar_burst') {
             LD.Engine.addShake(7, 0.2);
             LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#f5b942', 26, 260);
-            LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h / 2, 130, Math.round(p.atk * 2.1), true);
+            LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h / 2, 130, Math.round(p.atk * 2.1 * resDmgMult), true);
         } else if (ab.id === 'energy_absorb') {
             p.absorbTimer = 1.6;
             LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#48c9e8', 14, 120);
@@ -205,13 +224,13 @@ LD.Player = (() => {
                     LD.World.activateMechanism(m);
                 }
             }
-            LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h / 2, 140, Math.round(p.atk * 1.2), true);
+            LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h / 2, 140, Math.round(p.atk * 1.2 * resDmgMult), true);
         } else if (ab.id === 'solar_dash') {
             p.dodgeTimer = 0.24;
             p.invulnTimer = 0.32;
             p.vx = p.facing * 680;
             LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#ffbe42', 18, 200);
-            LD.Combat.areaAttack(p.x + p.w / 2 + p.facing * 50, p.y + p.h / 2, 95, Math.round(p.atk * 1.6), false);
+            LD.Combat.areaAttack(p.x + p.w / 2 + p.facing * 50, p.y + p.h / 2, 95, Math.round(p.atk * 1.6 * resDmgMult), false);
         } else if (ab.id === 'solar_shield') {
             p.shieldTimer = 6.0;
             LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#fff3b0', 18, 150);
@@ -222,7 +241,7 @@ LD.Player = (() => {
                 vx: p.facing * 720,
                 vy: 0,
                 r: 9,
-                dmg: Math.round(p.atk * 1.9),
+                dmg: Math.round(p.atk * 1.9 * resDmgMult),
                 team: 'player',
                 pierce: true,
                 damageKind: 'solar',
@@ -283,9 +302,15 @@ LD.Player = (() => {
 
         // Passive regens
         p.stamina = Math.min(p.maxStamina, p.stamina + (p.blocking ? 10 : 28) * dt);
+        const hq = LD.World.state.hqLevels;
+        if (hq.medical > 0 && p.hp < p.maxHp) {
+            p.hp = Math.min(p.maxHp, p.hp + hq.medical * 0.5 * dt);
+        }
         const eq = LD.Inventory.getEquipmentBonuses();
-        if (eq.uniqueEffects.has('solar_regen') || LD.World.state.flags.solara_ally) {
-            p.solar = Math.min(p.maxSolar, p.solar + 2.5 * dt);
+        const reactorSolar = (hq.reactor || 0) * 1.2;
+        if (reactorSolar > 0 || eq.uniqueEffects.has('solar_regen') || LD.World.state.flags.solara_ally) {
+            const baseSolar = (eq.uniqueEffects.has('solar_regen') || LD.World.state.flags.solara_ally) ? 2.5 : 0;
+            p.solar = Math.min(p.maxSolar, p.solar + (baseSolar + reactorSolar) * dt);
         }
 
         // Timers
@@ -514,6 +539,8 @@ LD.Player = (() => {
 
     return Object.assign(p, {
         ABILITIES,
+        SKILL_MAX_RANK,
+        getSkillUpgradeCost,
         reset,
         resetMotion,
         recalcStats,

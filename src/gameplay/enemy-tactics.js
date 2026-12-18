@@ -2,79 +2,216 @@ window.LD = window.LD || {};
 
 LD.EnemyTactics = (() => {
     const profiles = {
-        corrupted_wolf: { attack: 'LUNGE — dodge away', weakness: 'pierce', hint: 'Piercing attacks: spear or bow', range: 185, windup: 0.7, cooldown: 1.8 },
-        ancient_sentinel: { attack: 'SHIELD BASH — step back', weakness: 'heavy', hint: 'Heavy or charged strikes break its guard', range: 90, windup: 0.85, cooldown: 2.1 },
-        solar_wisp: { attack: 'SOLAR BOLT — dodge the shot', weakness: 'air', hint: 'Jump and use an aerial attack', range: 440, windup: 0.75, cooldown: 2.1 },
-        shadow_lurker: { attack: 'SHADOW BLINK — leave the mark', weakness: 'solar', hint: 'Solar Resonator damage dispels shadows', range: 230, windup: 1, cooldown: 2.4 },
-        ash_raider: { attack: 'DOUBLE CUT — two strikes', weakness: 'parry', hint: 'Parry, then press J for a riposte', range: 95, windup: 0.65, cooldown: 2.2 },
-        elite_warden: { attack: 'GROUND SLAM — jump', weakness: 'heavy', hint: 'Charged strikes stagger heavy armor', range: 145, windup: 1.05, cooldown: 2.7 },
-        solar_titan: { attack: 'MORTAR — leave the target', weakness: 'solar', hint: 'Solar abilities overload its core', range: 500, windup: 1.15, cooldown: 3 },
-        void_harbinger: { attack: 'VOID FAN — jump through the gap', weakness: 'resonant', hint: 'Cast Q, then strike with J', range: 500, windup: 0.95, cooldown: 2.6 }
+        corrupted_wolf: { attack: 'LUNGE - DODGE AWAY', weakness: 'pierce', hint: 'Piercing attacks: spear or bow', range: 185, windup: 0.62, cooldown: 1.65 },
+        ancient_sentinel: { attack: 'SHIELD BASH - STEP BACK', weakness: 'heavy', hint: 'Heavy or charged strikes break its guard', range: 100, windup: 0.76, cooldown: 1.9 },
+        solar_wisp: { attack: 'SOLAR VOLLEY - DODGE THROUGH', weakness: 'air', hint: 'Jump and use an aerial attack', range: 440, windup: 0.68, cooldown: 1.9 },
+        shadow_lurker: { attack: 'SHADOW BLINK - LEAVE THE MARK', weakness: 'solar', hint: 'Solar Resonator damage dispels shadows', range: 230, windup: 0.9, cooldown: 2.1 },
+        ash_raider: { attack: 'DOUBLE CUT - PARRY OR DODGE', weakness: 'parry', hint: 'Parry, then press J for a riposte', range: 105, windup: 0.58, cooldown: 1.95 },
+        elite_warden: { attack: 'GROUND SLAM - JUMP THE WAVE', weakness: 'heavy', hint: 'Charged strikes stagger heavy armor', range: 155, windup: 0.92, cooldown: 2.4 },
+        solar_titan: { attack: 'SUNFALL MORTAR - KEEP MOVING', weakness: 'solar', hint: 'Solar abilities overload its core', range: 500, windup: 1, cooldown: 2.7 },
+        void_harbinger: { attack: 'VOID FAN - FIND THE GAP', weakness: 'resonant', hint: 'Cast Q, then strike with J', range: 500, windup: 0.84, cooldown: 2.35 }
     };
-    function profile(type) { return profiles[type] || { attack: 'Timid companion', weakness: null, hint: 'Talk and offer kindness' }; }
-    function projectile(en, angle, extra = {}) {
-        LD.Engine.spawnProjectile({ x: en.x + en.w / 2, y: en.y + en.h * 0.4,
-            vx: Math.cos(angle) * 300, vy: Math.sin(angle) * 300, r: 6, dmg: en.dmg,
-            team: 'enemy', life: 2.5, color: en.type === 'void_harbinger' ? '#bd83ff' : '#ffb45c', ...extra });
+
+    function profile(type) {
+        return profiles[type] || { attack: 'Timid companion', weakness: null, hint: 'Talk and offer kindness', range: 70, windup: 0.7, cooldown: 2.6 };
     }
-    function execute(en, p, reg) {
-        const cx = en.x + en.w / 2, cy = en.y + en.h / 2;
-        const hit = range => { if (Math.abs(p.x + p.w / 2 - (en.x + en.w / 2)) < range && Math.abs(p.y + p.h / 2 - cy) < 66) p.takeDamage(en.dmg, en.facing); };
-        if (en.type === 'corrupted_wolf') { en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.x + en.facing * 90)); hit(68); }
-        else if (en.type === 'shadow_lurker') { en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.targetX - en.w / 2)); hit(62); }
-        else if (en.type === 'elite_warden') {
-            if (Math.abs(p.x - en.x) < 145 && p.y + p.h > reg.groundY - 18) p.takeDamage(en.dmg, en.facing);
-            LD.Engine.spawnBurst(cx, reg.groundY - 5, '#ffd479', 14, 150);
+
+    function projectile(en, angle, extra = {}) {
+        const color = en.type === 'void_harbinger' ? '#bd83ff' : en.type === 'elite_warden' ? '#ffd479' : '#ffb45c';
+        LD.Engine.spawnProjectile({
+            x: en.x + en.w / 2,
+            y: en.y + en.h * 0.4,
+            vx: Math.cos(angle) * 330,
+            vy: Math.sin(angle) * 330,
+            r: 7,
+            dmg: Math.round(en.dmg * 1.1),
+            team: 'enemy',
+            life: 2.5,
+            color,
+            ...extra
+        });
+    }
+
+    function execute(en, p, reg, followup = false) {
+        const cx = en.x + en.w / 2;
+        const cy = en.y + en.h / 2;
+        const playerX = p.x + p.w / 2;
+        const hit = (range, vertical = 66) => {
+            if (Math.abs(playerX - (en.x + en.w / 2)) < range && Math.abs(p.y + p.h / 2 - (en.y + en.h / 2)) < vertical) {
+                p.takeDamage(en.dmg, en.facing);
+            }
+        };
+
+        if (en.type === 'corrupted_wolf') {
+            const travel = Math.min(205, Math.abs(en.targetX - cx));
+            en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.x + en.facing * travel));
+            hit(68, 74);
+            LD.Engine.addShake(2.5, 0.08);
+            LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h - 4, '#fa7559', 8, 110);
+        } else if (en.type === 'ancient_sentinel') {
+            const travel = Math.min(105, Math.abs(en.targetX - cx));
+            en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.x + en.facing * travel));
+            hit(78, 70);
+            LD.Engine.addShake(4, 0.12);
+            LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#f4c66b', 10, 125);
+        } else if (en.type === 'shadow_lurker') {
+            en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.targetX - en.w / 2 - en.facing * 28));
+            hit(72, 76);
+            LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#9d77ee', 12, 150);
+        } else if (en.type === 'ash_raider') {
+            hit(followup ? 102 : 88, 72);
+            if (!followup) en.followupTimer = 0.32;
+            else LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#ff9a68', 7, 105);
+        } else if (en.type === 'elite_warden') {
+            if (Math.abs(playerX - cx) < 155 && p.y + p.h > reg.groundY - 28) p.takeDamage(en.dmg, en.facing);
+            for (const dir of [-1, 1]) {
+                LD.Engine.spawnProjectile({
+                    x: cx,
+                    y: reg.groundY - 12,
+                    vx: dir * 350,
+                    vy: 0,
+                    r: 12,
+                    dmg: Math.round(en.dmg * 1.1),
+                    team: 'enemy',
+                    life: 1.6,
+                    color: '#ffd479'
+                });
+            }
+            LD.Engine.addShake(7, 0.18);
+            LD.Engine.spawnBurst(cx, reg.groundY - 5, '#ffd479', 18, 175);
         } else if (en.type === 'solar_titan') {
-            projectile(en, 0, { vx: (en.targetX - cx) / 0.85, vy: -300, gravity: 700, r: 11, life: 2 });
+            for (const offset of [-72, 0, 72]) {
+                projectile(en, -Math.PI / 2, {
+                    x: cx,
+                    y: cy,
+                    vx: (en.targetX + offset - cx) / 0.9,
+                    vy: -315,
+                    gravity: 720,
+                    r: offset === 0 ? 12 : 10,
+                    dmg: Math.round(en.dmg * 1.1),
+                    life: 2.2
+                });
+            }
         } else if (en.type === 'solar_wisp' || en.type === 'void_harbinger') {
             const angle = Math.atan2(en.targetY - cy, en.targetX - cx);
-            for (const offset of en.type === 'void_harbinger' ? [-0.26, 0, 0.26] : [0]) projectile(en, angle + offset);
-        } else { hit(86); if (en.type === 'ash_raider') en.followupTimer = 0.35; }
-        LD.Audio.playSFX(en.type === 'elite_warden' ? 'heavy' : 'swing');
+            const spread = en.type === 'void_harbinger' ? [-0.42, -0.21, 0, 0.21, 0.42] : [-0.13, 0.13];
+            for (const offset of spread) projectile(en, angle + offset);
+        } else {
+            hit(86);
+        }
+
+        LD.Audio.playSFX(en.type === 'elite_warden' || en.type === 'ancient_sentinel' ? 'heavy' : 'swing');
     }
+
     function update(en, dt, p, reg) {
-        const info = profile(en.type), dx = p.x + p.w / 2 - en.x - en.w / 2, distance = Math.hypot(dx, p.y - en.y);
+        const info = profile(en.type);
+        const dx = p.x + p.w / 2 - en.x - en.w / 2;
+        const distance = Math.hypot(dx, p.y - en.y);
         en.scannedTimer = Math.max(0, (en.scannedTimer || 0) - dt);
         en.stunTimer = Math.max(0, (en.stunTimer || 0) - dt);
-        if (en.stunTimer > 0 || en.hurtTimer > 0) { en.vx = 0; en.windupTimer = 0; en.followupTimer = 0; en.shielded = false; return; }
+
+        if (en.stunTimer > 0) {
+            en.vx = 0;
+            en.windupTimer = 0;
+            en.followupTimer = 0;
+            en.shielded = false;
+            return;
+        }
+        // A hit briefly stalls movement but does not erase a clearly telegraphed attack.
+        if (en.hurtTimer > 0) {
+            en.vx = 0;
+            en.shielded = false;
+            return;
+        }
         if (en.followupTimer > 0) {
-            en.followupTimer -= dt; en.vx = 0;
-            if (en.followupTimer <= 0) execute({ ...en, type: 'ancient_sentinel' }, p, reg);
+            en.followupTimer -= dt;
+            en.vx = 0;
+            if (en.followupTimer <= 0) execute(en, p, reg, true);
             return;
         }
         if (en.windupTimer > 0) {
-            en.windupTimer -= dt; en.vx = 0; en.shielded = false;
-            if (en.windupTimer <= 0) { execute(en, p, reg); en.attackTimer = info.cooldown; }
+            en.windupTimer -= dt;
+            en.vx = 0;
+            en.shielded = false;
+            if (en.windupTimer <= 0) {
+                execute(en, p, reg);
+                en.attackTimer = info.cooldown * 0.9;
+            }
             return;
         }
-        if (p.dead || en.mercy >= 100 || distance > en.detect) { en.vx = Math.sin(en.animTime * 0.8) * en.spd * 0.25; en.shielded = false; return; }
+        if (p.dead || en.mercy >= 100 || distance > en.detect) {
+            en.vx = Math.sin(en.animTime * 0.8) * en.spd * 0.25;
+            en.shielded = false;
+            return;
+        }
+
         en.facing = dx >= 0 ? 1 : -1;
         const ranged = en.behavior.startsWith('ranged');
         en.shielded = ['ancient_sentinel', 'elite_warden'].includes(en.type) && distance > 80;
-        en.vx = Math.abs(dx) > (ranged ? 240 : info.range * 0.8) ? en.facing * en.spd : ranged && Math.abs(dx) < 135 ? -en.facing * en.spd * 0.5 : 0;
+        en.vx = Math.abs(dx) > (ranged ? 240 : info.range * 0.8) ? en.facing * en.spd
+            : ranged && Math.abs(dx) < 135 ? -en.facing * en.spd * 0.5 : 0;
         en.attackTimer -= dt;
         if (distance <= info.range && en.attackTimer <= 0) {
-            en.windupTimer = info.windup; en.warningDuration = info.windup;
-            en.targetX = p.x + p.w / 2; en.targetY = p.y + p.h / 2; en.vx = 0;
+            en.windupTimer = info.windup;
+            en.warningDuration = info.windup;
+            en.targetX = p.x + p.w / 2;
+            en.targetY = p.y + p.h / 2;
+            en.vx = 0;
         }
     }
+
     function renderWarning(ctx, en) {
         const info = profile(en.type);
         if (en.windupTimer <= 0 && !(en.followupTimer > 0) && !(en.scannedTimer > 0)) return;
-        ctx.save(); ctx.font = '14px "Dawn Pixel", monospace'; ctx.textAlign = 'center';
-        ctx.fillStyle = en.scannedTimer > 0 ? '#73e0eb' : '#ffcf78';
-        const label = en.windupTimer > 0 ? info.attack : en.followupTimer > 0 ? 'SECOND CUT — dodge' : 'WEAK: ' + info.hint;
-        const width = ctx.measureText(label).width + 12;
-        ctx.fillStyle = '#091326e8';ctx.fillRect(en.x + en.w / 2 - width / 2, en.y - 42, width, 22);
-        ctx.fillStyle = '#ffcf78'; ctx.fillText(label, en.x + en.w / 2, en.y - 27);
+        const centerX = en.x + en.w / 2;
+        const color = en.scannedTimer > 0 ? '#73e0eb' : '#ffcf78';
+        const label = en.windupTimer > 0 ? info.attack
+            : en.followupTimer > 0 ? 'SECOND CUT - DODGE NOW'
+                : 'WEAK: ' + info.hint;
+
+        ctx.save();
+        ctx.font = '16px "Dawn Pixel", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#091326ed';
+        const width = ctx.measureText(label).width + 16;
+        ctx.fillRect(centerX - width / 2, en.y - 48, width, 22);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(centerX - width / 2, en.y - 48, width, 22);
+        ctx.fillStyle = color;
+        ctx.fillText(label, centerX, en.y - 32);
+
         if (en.windupTimer > 0) {
-            ctx.strokeStyle = '#ff9270';ctx.lineWidth = 2;ctx.setLineDash([6, 4]);
-            const target = ['shadow_lurker', 'solar_titan'].includes(en.type) ? en.targetX : en.x + en.w / 2 + en.facing * 45;
-            ctx.strokeRect(target - 35, LD.World.region.groundY - 8, 70, 7);
-            ctx.fillStyle = '#ffbd66';ctx.fillRect(en.x, en.y - 15, en.w * (1 - en.windupTimer / en.warningDuration), 3);
+            const progress = 1 - en.windupTimer / en.warningDuration;
+            const floorY = LD.World.region.groundY - 8;
+            ctx.globalAlpha = 0.32 + Math.sin(en.animTime * 18) * 0.12;
+            ctx.fillStyle = '#ff765d';
+            if (['elite_warden', 'ancient_sentinel'].includes(en.type)) {
+                ctx.fillRect(en.targetX - (en.type === 'elite_warden' ? 155 : 68), floorY, en.type === 'elite_warden' ? 310 : 136, 8);
+            } else if (['solar_wisp', 'void_harbinger'].includes(en.type)) {
+                ctx.beginPath();
+                ctx.ellipse(en.targetX, en.targetY, en.type === 'void_harbinger' ? 42 : 30, 22, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillRect(en.targetX - 28, floorY, 56, 8);
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = '#ff9270';
+            ctx.lineWidth = 2;
+            if (['corrupted_wolf', 'ancient_sentinel', 'ash_raider'].includes(en.type)) {
+                ctx.beginPath();
+                ctx.moveTo(centerX, en.y + en.h / 2);
+                ctx.lineTo(en.targetX, en.y + en.h / 2);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#ffbd66';
+            ctx.fillRect(en.x, en.y - 15, en.w * progress, 3);
         }
         ctx.restore();
     }
+
     return { profiles, profile, update, renderWarning };
 })();

@@ -60,14 +60,19 @@ LD.Enemies = (() => {
 
     function spawnForRegion(reg) {
         list = [];
-        for (const sp of reg.enemies || []) {
-            if (sp.uniqueId && LD.World.state.flags[`${sp.uniqueId}_resolved`]) continue;
+        (reg.enemies || []).forEach((sp, idx) => {
+            const spawnKey = sp.uniqueId || `${reg.id}_e${idx}`;
+            if (sp.uniqueId && LD.World.state.flags[`${sp.uniqueId}_resolved`]) return;
+            if (LD.World.state.resolvedEnemies.includes(spawnKey)) return;
             const t = TEMPLATES[sp.type];
-            if (!t) continue;
-            const corrScale = t.isStarterDuo ? 1 : (1 + (LD.World.state.corruption / 260));
+            if (!t) return;
+            const corruptionScale = 1 + (LD.World.state.corruption / 260);
+            const corrScale = t.isStarterDuo ? 1 : corruptionScale * 1.12;
+            const damageScale = t.isStarterDuo ? 1 : corruptionScale * 1.16;
             list.push({
                 type: sp.type,
                 uniqueId: sp.uniqueId || null,
+                spawnKey,
                 name: t.name,
                 x: sp.x, y: sp.y,
                 spawnX: sp.x,
@@ -77,7 +82,11 @@ LD.Enemies = (() => {
                 hp: Math.round(t.hp * corrScale),
                 maxHp: Math.round(t.hp * corrScale),
                 mercy: 0,
-                dmg: Math.round(t.dmg * corrScale),
+                actCount: 0,
+                actAwaitingDamage: false,
+                actDamageRequired: Math.max(6, Math.ceil(t.hp * corrScale * 0.1)),
+                damageSinceAct: 0,
+                dmg: Math.round(t.dmg * damageScale),
                 spd: t.spd,
                 detect: t.detect,
                 xp: t.xp,
@@ -87,7 +96,7 @@ LD.Enemies = (() => {
                 isStarterDuo: !!t.isStarterDuo,
                 behavior: t.behavior,
                 shielded: false,
-                attackTimer: 0.9 + Math.random(),
+                attackTimer: t.isStarterDuo ? 0.9 + Math.random() : 0.72 + Math.random() * 0.78,
                 windupTimer: 0,
                 hurtTimer: 0,
                 burnTimer: 0,
@@ -95,7 +104,7 @@ LD.Enemies = (() => {
                 dead: false,
                 spared: false
             });
-        }
+        });
     }
 
     function update(dt) {
@@ -110,6 +119,7 @@ LD.Enemies = (() => {
             if (en.burnTimer > 0) {
                 en.burnTimer -= dt;
                 en.hp -= 6 * dt;
+                recordDamageAfterAct(en, 6 * dt);
                 if (en.hp <= 0) { kill(en); continue; }
             }
 
@@ -156,77 +166,118 @@ LD.Enemies = (() => {
             if (d < bestD) { bestD = d; best = en; }
         }
         if (!best) return false;
+        if (best.actAwaitingDamage) {
+            const remaining = Math.max(0, Math.ceil(best.actDamageRequired - best.damageSinceAct));
+            const finishStep = best.mercy >= 100 && best.actCount >= 2 ? ' before you can spare.' : ' before the next ACT.';
+            LD.UI.toast(`${best.name}: deal ${remaining} more HP damage${finishStep}`);
+            return true;
+        }
+        if (best.mercy >= 100 && best.actCount >= 2) {
+            spare(best);
+            return true;
+        }
         openTalk(best);
         return true;
     }
 
+    function recordDamageAfterAct(en, amount) {
+        if (!en.actAwaitingDamage || en.hp <= 0) return;
+        en.damageSinceAct = Math.min(en.actDamageRequired, en.damageSinceAct + amount);
+        if (en.damageSinceAct < en.actDamageRequired) return;
+
+        en.actAwaitingDamage = false;
+        en.actDamageReady = true;
+        const readyToSpare = en.mercy >= 100 && en.actCount >= 2;
+        const message = readyToSpare
+            ? `${en.name} is ready to be spared! Press [T] nearby.`
+            : `${en.name} opens up again! Press [T] to ACT.`;
+        LD.Engine.spawnText(en.x + en.w / 2, en.y - 30, readyToSpare ? 'READY TO SPARE' : 'ACT READY', readyToSpare ? '#ffe07a' : '#9ee8d7', 14);
+        LD.UI.toast(message);
+    }
+
     function openTalk(en) {
-        const hasHalo = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('mercy_boost');
-        const mercyMult = hasHalo ? 1.35 : 1.0;
+        if (en.actAwaitingDamage) {
+            var remaining = Math.max(0, Math.ceil(en.actDamageRequired - en.damageSinceAct));
+            LD.UI.toast("Deal " + remaining + " more HP damage before ACTing again.");
+            return false;
+        }
+        if (en.mercy >= 100 && en.actCount >= 2) {
+            spare(en);
+            return true;
+        }
 
-        LD.UI.openCustomModal(`ACT / TALK — ${en.name}`, (body) => {
-            function drawAct() {
-                const spareReady = en.mercy >= 100 || en.hp <= en.maxHp * 0.25;
-                body.innerHTML = `
-                    <div class="act-box">
-                        <div class="act-header">
-                            <canvas id="actPortrait" width="64" height="64" class="act-portrait"></canvas>
-                            <div style="flex:1">
-                                <div style="font-weight:700;color:${spareReady ? '#facc15' : '#fff'}">${en.name} ${spareReady ? '★ SPAREABLE!' : ''}</div>
-                                <div class="small-note">HP: ${Math.ceil(en.hp)}/${en.maxHp} · Mercy: ${Math.min(100, Math.round(en.mercy))}%</div>
-                                <div class="stat-bar stam-bar" style="margin-top:6px"><div class="bar-fill" style="width:${Math.min(100, en.mercy)}%"></div></div>
-                            </div>
-                        </div>
-                        <p id="actReply" class="act-reply">"${en.lastReply || (en.isStarterDuo ? 'It looks at you nervously, unsure if you are friend or foe.' : 'It watches your Solar Resonator closely.')}"</p>
-                        <div id="actChoices" class="dlg-choices"></div>
-                    </div>`;
-                const pCtx = body.querySelector('#actPortrait').getContext('2d');
-                pCtx.imageSmoothingEnabled = false;
-                const spr = LD.Sprites.getEnemySprite(en.type, 0);
-                pCtx.drawImage(spr, 0, 0, 64, 64);
+        var hasHalo = LD.Inventory.getEquipmentBonuses().uniqueEffects.has("mercy_boost");
+        var mercyMult = hasHalo ? 1.35 : 1.0;
+        LD.UI.openCustomModal("ACT / TALK - " + en.name, function(body) {
+            body.innerHTML =
+                '<div class="act-box">' +
+                    '<div class="act-header">' +
+                        '<canvas id="actPortrait" width="64" height="64" class="act-portrait"></canvas>' +
+                        '<div style="flex:1">' +
+                            '<div style="font-weight:700;color:#fff">' + en.name + '</div>' +
+                            '<div class="small-note">HP: ' + Math.ceil(en.hp) + '/' + en.maxHp + ' | Mercy: ' + Math.min(100, Math.round(en.mercy)) + '% | ACTs: ' + en.actCount + '</div>' +
+                            '<div class="stat-bar stam-bar" style="margin-top:6px"><div class="bar-fill" style="width:' + Math.min(100, en.mercy) + '%"></div></div>' +
+                            '<div class="act-cycle-note">Choose one ACT, then deal ' + en.actDamageRequired + ' HP damage before your next ACT. Use at least two ACTs; after full Mercy, hit once more and press T to spare.</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<p class="act-reply">"' + (en.lastReply || (en.isStarterDuo ? "It looks at you nervously, unsure if you are friend or foe." : "It watches your Solar Resonator closely.")) + '"</p>' +
+                    '<div id="actChoices" class="dlg-choices"></div>' +
+                '</div>';
+            var portrait = body.querySelector("#actPortrait").getContext("2d");
+            portrait.imageSmoothingEnabled = false;
+            portrait.drawImage(LD.Sprites.getEnemySprite(en.type, 0), 0, 0, 64, 64);
 
-                const chBox = body.querySelector('#actChoices');
-                for (const act of en.acts) {
-                    const b = document.createElement('button');
-                    b.className = 'dlg-choice-btn';
-                    b.textContent = `[ACT] ${act.label}`;
-                    b.onclick = () => {
+            var choices = body.querySelector("#actChoices");
+            for (var i = 0; i < en.acts.length; i++) {
+                (function(act) {
+                    var button = document.createElement("button");
+                    button.className = "dlg-choice-btn";
+                    button.textContent = "[ACT] " + act.label;
+                    button.onclick = function() {
                         en.mercy = Math.min(100, en.mercy + Math.round(act.mercy * mercyMult));
                         en.lastReply = act.reply;
-                        LD.Audio.playSFX('mercy');
-                        drawAct();
+                        en.actCount++;
+                        en.actAwaitingDamage = true;
+                        en.actDamageReady = false;
+                        en.damageSinceAct = 0;
+                        en.actDamageRequired = Math.max(6, Math.ceil(en.maxHp * 0.1));
+                        LD.Audio.playSFX("mercy");
+                        LD.UI.closeModal();
+                        LD.UI.toast(en.mercy >= 100 && en.actCount >= 2
+                            ? en.name + " is at full Mercy. Deal " + en.actDamageRequired + " HP damage, then press [T] to spare."
+                            : en.mercy >= 100
+                                ? en.name + " has full Mercy. Deal " + en.actDamageRequired + " HP damage, then press [T] for one more ACT."
+                            : en.name + " heard you. Deal " + en.actDamageRequired + " HP damage before the next ACT.");
                     };
-                    chBox.appendChild(b);
-                }
-
-                const spareBtn = document.createElement('button');
-                spareBtn.className = 'dlg-choice-btn';
-                spareBtn.style.borderColor = spareReady ? '#facc15' : '#475569';
-                spareBtn.style.color = spareReady ? '#facc15' : '#94a3b8';
-                spareBtn.disabled = !spareReady;
-                spareBtn.textContent = spareReady
-                    ? (en.isStarterDuo ? `★ [SPARE & RECRUIT] Befriend ${en.name}` : `★ [SPARE] Let ${en.name} go peacefully`)
-                    : '[SPARE] (Raise Mercy to 100% or lower HP below 25%)';
-                spareBtn.onclick = () => {
-                    LD.UI.closeModal();
-                    spare(en);
-                };
-                chBox.appendChild(spareBtn);
+                    choices.appendChild(button);
+                })(en.acts[i]);
             }
-            drawAct();
+
+            var spareButton = document.createElement("button");
+            spareButton.className = "dlg-choice-btn";
+            spareButton.style.borderColor = "#475569";
+            spareButton.style.color = "#94a3b8";
+            spareButton.disabled = true;
+            spareButton.textContent = "[SPARE] Complete an ACT and damage cycle first";
+            choices.appendChild(spareButton);
         });
     }
 
     function spare(en) {
         if (en.dead || en.spared) return;
         en.spared = true;
+        if (en.spawnKey && !LD.World.state.resolvedEnemies.includes(en.spawnKey)) {
+            LD.World.state.resolvedEnemies.push(en.spawnKey);
+        }
         LD.Journal.record(en.type, 'spare');
         LD.Companions.gainXP(16);
         LD.Audio.playSFX('mercy');
         LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#facc15', 18, 170);
         LD.Engine.spawnText(en.x + en.w / 2, en.y - 16, 'SPARED!', '#facc15', 16);
-        LD.Player.gainXP(en.xp);
-        LD.Inventory.addShards(en.shards[1]);
+        const spareXp = Math.round(en.xp * 0.7);
+        const spareShards = en.shards[0];
+        LD.Player.gainXP(spareXp);
+        LD.Inventory.addShards(spareShards);
         LD.World.recordSpare();
 
         if (en.uniqueId) {
@@ -236,7 +287,7 @@ LD.Enemies = (() => {
             LD.Quests.incrementObjective('q_first_contact', 'meet_duo');
             LD.UI.toast(`${en.name} joined you as a Companion!`);
         } else {
-            LD.UI.toast(`Spared ${en.name}! (+${en.xp} XP, +${en.shards[1]} Shards)`);
+            LD.UI.toast(`Spared ${en.name}! (+${spareXp} XP, +${spareShards} Shards)`);
         }
         if (LD.World.state.currentRegionId === 'city_last_light') {
             LD.Quests.incrementObjective('q_evacuation', 'slay_city');
@@ -247,13 +298,16 @@ LD.Enemies = (() => {
     function kill(en) {
         if (en.dead || en.spared) return;
         en.dead = true;
+        if (en.spawnKey && !LD.World.state.resolvedEnemies.includes(en.spawnKey)) {
+            LD.World.state.resolvedEnemies.push(en.spawnKey);
+        }
         LD.Journal.record(en.type, 'kill');
         LD.Companions.gainXP(10);
         LD.World.recordKill();
         LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#ff6b6b', 16, 170);
-        LD.Player.gainXP(en.xp);
+        LD.Player.gainXP(Math.round(en.xp * 1.9));
 
-        const shardAmt = en.shards[0] + Math.floor(Math.random() * (en.shards[1] - en.shards[0] + 1));
+        const shardAmt = Math.round(en.shards[1] * 3.5);
         if (en.uniqueId) {
             LD.World.state.flags[`${en.uniqueId}_resolved`] = true;
             // Guaranteed Weapon & Armor drop when killing the two opening enemies
@@ -264,7 +318,7 @@ LD.Enemies = (() => {
             LD.Quests.incrementObjective('q_first_contact', 'meet_duo');
             LD.UI.toast(`Defeated ${en.name} and looted their Weapons & Armor!`);
         } else {
-            const dropItem = Math.random() < 0.50 ? en.loot[Math.floor(Math.random() * en.loot.length)] : null;
+            const dropItem = Math.random() < 0.65 ? en.loot[Math.floor(Math.random() * en.loot.length)] : null;
             LD.World.dropLoot(en.x + en.w / 2, en.y + en.h / 2, dropItem, shardAmt);
         }
 
@@ -277,39 +331,94 @@ LD.Enemies = (() => {
             if (en.dead || en.spared) continue;
             const frame = Math.floor(en.animTime * (Math.abs(en.vx) > 20 ? 9 : 5)) % 4;
             const spr = LD.Sprites.getEnemySprite(en.type, frame);
+            const centerX = en.x + en.w / 2;
+            const groundY = LD.World.region?.groundY || en.y + en.h;
+            const isWindingUp = en.windupTimer > 0;
+
+            // A crisp contact shadow and a pulsing charge halo make attacks and height easier to read.
+            ctx.save();
+            ctx.globalAlpha = en.behavior === 'ranged_fly' ? 0.22 : 0.32;
+            ctx.fillStyle = '#030817';
+            ctx.beginPath();
+            ctx.ellipse(centerX, groundY + 1, en.w * 0.7, en.behavior === 'ranged_fly' ? 5 : 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (isWindingUp || en.mercy > 0 || en.actDamageReady) {
+                const aura = isWindingUp ? '#ff795f' : en.mercy > 0 ? '#facc15' : '#66d9d4';
+                ctx.globalAlpha = isWindingUp ? 0.16 + Math.sin(en.animTime * 18) * 0.06 : 0.18;
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.ellipse(centerX, en.y + en.h * 0.58, en.w * (isWindingUp ? 0.9 : 0.78), en.h * 0.62, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 0.7;
+                ctx.strokeStyle = aura;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.ellipse(centerX, en.y + en.h * 0.58, en.w * 0.62, en.h * 0.5, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.restore();
 
             ctx.save();
-            ctx.translate(Math.round(en.x + en.w / 2), Math.round(en.y + en.h));
+            const windupShake = isWindingUp ? Math.sin(en.animTime * 42) * 1.5 : 0;
+            ctx.translate(Math.round(centerX + windupShake), Math.round(en.y + en.h));
             ctx.scale(en.facing, 1);
             const stride = Math.sin(en.animTime * (Math.abs(en.vx) > 20 ? 12 : 3));
-            ctx.scale(1 + stride * 0.025, 1 - stride * 0.025);
+            const chargePulse = isWindingUp ? Math.sin(en.animTime * 16) * 0.035 : 0;
+            ctx.scale(1 + stride * 0.025 + chargePulse, 1 - stride * 0.025 - chargePulse);
             if (en.hurtTimer > 0) ctx.filter = 'brightness(2)';
             ctx.drawImage(spr, -spr.width / 2, -spr.height);
             ctx.restore();
 
-            if (en.windupTimer > 0) {
-                ctx.fillStyle = '#ff4d4d';
-                ctx.font = 'bold 16px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('!', en.x + en.w / 2, en.y - 18);
-                ctx.textAlign = 'left';
-            }
-            if (en.mercy >= 100 || en.hp <= en.maxHp * 0.25) {
-                ctx.fillStyle = '#facc15';
-                ctx.font = 'bold 11px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('[T] SPARE', en.x + en.w / 2, en.y - 16);
-                ctx.textAlign = 'left';
+            const player = LD.Player;
+            const closeEnough = Math.hypot((player.x + player.w / 2) - centerX, (player.y + player.h / 2) - (en.y + en.h / 2)) < 150;
+            const awaitingDamage = !!en.actAwaitingDamage;
+            if (closeEnough) {
+                const progress = Math.floor(en.damageSinceAct || 0);
+                const canSpare = en.mercy >= 100 && en.actCount >= 2;
+                const label = awaitingDamage
+                    ? "DAMAGE " + progress + "/" + en.actDamageRequired + " - " + (canSpare ? "SPARE" : "ACT")
+                    : canSpare ? "[T] SPARE" : "[T] ACT";
+                const color = canSpare && !awaitingDamage ? "#ffe07a" : awaitingDamage ? "#ffb78d" : "#a9f1dc";
+                ctx.font = '16px "Dawn Pixel", monospace';
+                ctx.textAlign = "center";
+                const width = ctx.measureText(label).width + 16;
+                const tagY = en.y - 62;
+                ctx.fillStyle = "#071222ef";
+                ctx.fillRect(centerX - width / 2, tagY - 15, width, 19);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(centerX - width / 2, tagY - 15, width, 19);
+                ctx.fillStyle = color;
+                ctx.fillText(label, centerX, tagY - 1);
+                ctx.textAlign = "left";
             }
 
-            // HP + Mercy micro-bars
+            // The warning, guard state and slim health bars remain readable over any background.
             LD.EnemyTactics.renderWarning(ctx, en);
-            ctx.fillStyle = 'rgba(0,0,0,0.7)';
-            ctx.fillRect(en.x, en.y - 11, en.w, 7);
+            const barX = en.x - 2;
+            const barY = en.y - 12;
+            const barW = en.w + 4;
+            ctx.fillStyle = '#050b17';
+            ctx.fillRect(barX - 1, barY - 1, barW + 2, 9);
+            ctx.strokeStyle = '#b7c8d6';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(barX - 1, barY - 1, barW + 2, 9);
+            ctx.fillStyle = '#351b31';
+            ctx.fillRect(barX, barY, barW, 4);
             ctx.fillStyle = '#e95b68';
-            ctx.fillRect(en.x, en.y - 11, en.w * Math.max(0, en.hp / en.maxHp), 4);
+            ctx.fillRect(barX, barY, barW * Math.max(0, en.hp / en.maxHp), 4);
             ctx.fillStyle = '#facc15';
-            ctx.fillRect(en.x, en.y - 7, en.w * Math.min(1, en.mercy / 100), 3);
+            ctx.fillRect(barX, barY + 5, barW * Math.min(1, en.mercy / 100), 2);
+            if (en.shielded) {
+                ctx.fillStyle = '#8ed8eb';
+                ctx.beginPath();
+                ctx.moveTo(barX + barW + 5, barY - 2);
+                ctx.lineTo(barX + barW + 9, barY + 2);
+                ctx.lineTo(barX + barW + 5, barY + 6);
+                ctx.lineTo(barX + barW + 1, barY + 2);
+                ctx.closePath();
+                ctx.fill();
+            }
         }
     }
 
@@ -318,6 +427,7 @@ LD.Enemies = (() => {
         get list() { return list; },
         spawnForRegion,
         update,
+        recordDamageAfterAct,
         openTalkNearest,
         openTalk,
         spare,

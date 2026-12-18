@@ -342,12 +342,31 @@ LD.Engine = (() => {
 
         // Projectiles
         for (const pr of state.projectiles) {
+            const speed = Math.hypot(pr.vx, pr.vy) || 1;
+            const tailLength = Math.min(24, Math.max(10, pr.r * 2.8));
+            ctx.save();
+            ctx.globalAlpha = 0.45;
+            ctx.strokeStyle = pr.color || '#f5b942';
+            ctx.lineWidth = Math.max(2, pr.r * 0.8);
+            ctx.beginPath();
+            ctx.moveTo(pr.x - (pr.vx / speed) * tailLength, pr.y - (pr.vy / speed) * tailLength);
+            ctx.lineTo(pr.x, pr.y);
+            ctx.stroke();
+            ctx.globalAlpha = 0.2;
+            ctx.fillStyle = pr.color || '#f5b942';
+            ctx.beginPath();
+            ctx.arc(pr.x, pr.y, pr.r * 1.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
             ctx.fillStyle = pr.color || '#f5b942';
             ctx.beginPath();
             ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = '#fff';
-            ctx.fillRect(pr.x - 2, pr.y - 2, 4, 4);
+            ctx.beginPath();
+            ctx.arc(pr.x, pr.y, Math.max(2, pr.r * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
         }
 
         // Particles

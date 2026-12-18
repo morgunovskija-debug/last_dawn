@@ -342,6 +342,7 @@ LD.UI = (() => {
         for (const rec of LD.RECIPES) {
             const out = LD.Items.get(rec.output);
             if (!out) continue;
+            const shardCost = LD.Crafting.getShardCost(rec);
             const ok = LD.Crafting.canCraft(rec);
             const matStr = Object.entries(rec.mats || {}).map(([mid, q]) => {
                 const m = LD.Items.get(mid);
@@ -357,7 +358,7 @@ LD.UI = (() => {
                     <div>
                         <div class="rarity-${out.rarity}" style="font-weight:700">${out.name}${rec.qty > 1 ? ' x' + rec.qty : ''} <span class="small-note">(${out.type})</span></div>
                         <div class="small-note">${LD.Items.formatStats(out)}</div>
-                        <div class="small-note">Cost: <span style="color:${inv.shards >= rec.shards ? '#facc15' : '#fb7185'}">${rec.shards} Shards</span>${matStr ? ' · ' + matStr : ''}</div>
+                        <div class="small-note">Cost: <span style="color:${inv.shards >= shardCost ? '#facc15' : '#fb7185'}">${shardCost} Shards</span>${matStr ? ' · ' + matStr : ''}</div>
                     </div>
                 </div>
                 <button class="btn btn-small btn-solar" ${ok ? '' : 'disabled'}>Craft</button>`;
@@ -399,20 +400,24 @@ LD.UI = (() => {
         // Right: Skill Tree & Solar Resonator
         const right = document.createElement('div');
         right.className = 'card';
-        right.innerHTML = `<h3>Skill Points: <span style="color:#f5b942">${p.skillPoints}</span></h3>`;
+        right.innerHTML = `<h3>Skill Points: <span style="color:#f5b942">${p.skillPoints}</span> · Shards: <span style="color:#f5b942">${LD.Inventory.shards}</span></h3>`;
 
         const skillDefs = [
-            { id: 'vigor', name: 'Solar Vigor', desc: '+20 Max HP per rank' },
-            { id: 'mastery', name: 'Blade Mastery', desc: '+4 ATK & +3% Crit per rank' },
-            { id: 'resonatorFlow', name: 'Resonator Flow', desc: '+20 Max Solar Energy per rank' },
-            { id: 'ironWill', name: 'Bastion Guard', desc: '+3 DEF per rank' }
+            { id: 'vigor', name: 'Solar Vigor', desc: '+35 Max HP per rank (Max 5)' },
+            { id: 'mastery', name: 'Blade Mastery', desc: '+7 ATK & +4% Crit per rank (Max 5)' },
+            { id: 'resonatorFlow', name: 'Resonator Flow', desc: '+30 Max Solar & +6% Ability DMG per rank (Max 5)' },
+            { id: 'ironWill', name: 'Bastion Guard', desc: '+5 DEF per rank (Max 5)' }
         ];
         for (const sk of skillDefs) {
+            const rank = p.skills[sk.id] || 0;
+            const shardCost = p.getSkillUpgradeCost(sk.id);
+            const maxed = shardCost === null;
+            const canBuy = !maxed && p.skillPoints > 0 && LD.Inventory.shards >= shardCost;
             const row = document.createElement('div');
             row.className = 'item-row';
-            row.innerHTML = `<div><b>${sk.name} (Rank ${p.skills[sk.id]})</b><div class="small-note">${sk.desc}</div></div>
-                             <button class="btn btn-small btn-solar" ${p.skillPoints <= 0 ? 'disabled' : ''}>+1</button>`;
-            row.querySelector('button').onclick = () => { p.upgradeSkill(sk.id); renderCharacter(); };
+            row.innerHTML = `<div><b>${sk.name} (Rank ${rank}/${p.SKILL_MAX_RANK})</b><div class="small-note">${sk.desc}</div></div>
+                             <button class="btn btn-small btn-solar" ${canBuy ? '' : 'disabled'}>${maxed ? 'MAX' : `+1 (${shardCost}◆)`}</button>`;
+            row.querySelector('button').onclick = () => { if (p.upgradeSkill(sk.id)) renderCharacter(); };
             right.appendChild(row);
         }
 
@@ -556,7 +561,6 @@ LD.UI = (() => {
     }
 
     function renderSaveLoad(isMenuLoad) {
-        modalBody.innerHTML = '';
         const info = document.createElement('p');
         info.className = 'small-note';
         info.textContent = isMenuLoad ? 'Choose a saved adventure to resume:' : 'Save or load your journey across 3 manual slots or the latest autosave.';

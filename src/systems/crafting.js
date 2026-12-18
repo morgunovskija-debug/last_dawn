@@ -2,8 +2,13 @@ window.LD = window.LD || {};
 
 /* Crafting Bench & Loot Box System */
 LD.Crafting = (() => {
+    function getShardCost(recipe) {
+        const ws = LD.World.state.hqLevels.workshop || 0;
+        return Math.max(1, Math.round(recipe.shards * Math.max(0.7, 1 - ws * 0.06)));
+    }
+
     function canCraft(recipe) {
-        if (LD.Inventory.shards < recipe.shards) return false;
+        if (LD.Inventory.shards < getShardCost(recipe)) return false;
         for (const [matId, qty] of Object.entries(recipe.mats || {})) {
             if (!LD.Inventory.has(matId, qty)) return false;
         }
@@ -16,7 +21,7 @@ LD.Crafting = (() => {
             LD.UI.toast('Missing materials or Solar Shards!');
             return false;
         }
-        LD.Inventory.addShards(-recipe.shards);
+        LD.Inventory.addShards(-getShardCost(recipe));
         for (const [matId, qty] of Object.entries(recipe.mats || {})) {
             LD.Inventory.remove(matId, qty);
         }
@@ -56,5 +61,5 @@ LD.Crafting = (() => {
         LD.UI.toast(`Loot Box Opened! +${shardRoll} Shards, ${r1Name} & ${r2Name}`);
     }
 
-    return { canCraft, craft, openLootBox };
+    return { getShardCost, canCraft, craft, openLootBox };
 })();

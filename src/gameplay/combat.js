@@ -194,6 +194,7 @@ LD.Combat = (() => {
         if (breaksGuard) { en.shielded = false; en.stunTimer = kind === 'parry' ? 0.9 : 0.45; }
         if (vulnerable) LD.Engine.spawnText(en.x + en.w / 2, en.y - 28, 'WEAKNESS!', '#7de1ed', 13);
         en.hp -= finalDmg;
+        LD.Enemies.recordDamageAfterAct(en, finalDmg);
         en.hurtTimer = 0.18;
         en.vx = dir * knock;
         en.vy = -90;

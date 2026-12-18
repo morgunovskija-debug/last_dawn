@@ -20,6 +20,7 @@ LD.World = (() => {
         corruption: 25,
         openedChests: [],
         activatedMechanisms: [],
+        resolvedEnemies: [],
         groundLoot: [],
         stormTimer: 0,
         companionTick: 0,
@@ -48,6 +49,7 @@ LD.World = (() => {
         state.corruption = 25;
         state.openedChests = [];
         state.activatedMechanisms = [];
+        state.resolvedEnemies = [];
         state.groundLoot = [];
     }
 
@@ -76,7 +78,7 @@ LD.World = (() => {
         if (state.flags.solara_outcome === 'free') base -= 12;
         if (state.flags.nyx_outcome === 'kill') base += 10;
         if (state.flags.nyx_outcome === 'free') base -= 8;
-        base -= state.hqLevels.reactor * 7;
+        base -= state.hqLevels.reactor * 8;
         state.corruption = Math.max(5, Math.min(95, base));
     }
 
@@ -215,8 +217,10 @@ LD.World = (() => {
             LD.Audio.playSFX('loot');
             LD.Engine.spawnBurst(ch.x, ch.y, '#f5b942', 16, 170);
             if (ch.shards) {
-                LD.Inventory.addShards(ch.shards);
-                LD.Engine.spawnText(ch.x, ch.y - 25, `+${ch.shards} Shards`, '#f5b942');
+                const archiveMult = 1 + (state.hqLevels.archive || 0) * 0.1;
+                const bonusShards = Math.round(ch.shards * archiveMult);
+                LD.Inventory.addShards(bonusShards);
+                LD.Engine.spawnText(ch.x, ch.y - 25, `+${bonusShards} Shards`, '#f5b942');
             }
             for (const itemId of ch.items || []) LD.Inventory.add(itemId, 1);
             if (ch.isSecret) LD.UI.toast('Secret Cache Discovered!');
@@ -356,8 +360,10 @@ LD.World = (() => {
             }
             if (Math.hypot((p.x + p.w / 2) - l.x, (p.y + p.h / 2) - l.y) < 42) {
                 if (l.shards) {
-                    LD.Inventory.addShards(l.shards);
-                    LD.Engine.spawnText(l.x, l.y - 16, `+${l.shards} Shards`, '#f5b942');
+                    const archiveMult = 1 + (state.hqLevels.archive || 0) * 0.1;
+                    const bonusShards = Math.round(l.shards * archiveMult);
+                    LD.Inventory.addShards(bonusShards);
+                    LD.Engine.spawnText(l.x, l.y - 16, `+${bonusShards} Shards`, '#f5b942');
                 }
                 if (l.itemId) LD.Inventory.add(l.itemId, 1);
                 LD.Audio.playSFX('loot');
@@ -367,10 +373,11 @@ LD.World = (() => {
 
         // Environmental hazards
         if (state.hazardCooldown > 0) state.hazardCooldown -= dt;
+        const hazardMit = Math.max(0.4, 1 - (state.hqLevels.defenses || 0) * 0.12);
         for (const hz of reg.hazards || []) {
             if (LD.Engine.rectOverlap(p.x, p.y, p.w, p.h, hz.x, hz.y, hz.w, hz.h)) {
                 if (state.hazardCooldown <= 0) {
-                    p.takeDamage(hz.dmg, p.facing * -1);
+                    p.takeDamage(Math.max(1, Math.round(hz.dmg * hazardMit)), p.facing * -1);
                     state.hazardCooldown = 0.85;
                 }
             }

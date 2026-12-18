@@ -1,6 +1,6 @@
 window.LD = window.LD || {};
 
-document.addEventListener('DOMContentLoaded', () => {
+function initLastDawn() {
     LD.SaveSystem.loadSettings();
     LD.Engine.startLoop();
     LD.UI.showMainMenu();
@@ -50,4 +50,10 @@ document.addEventListener('DOMContentLoaded', () => {
         LD.Audio.playSFX('ui');
         LD.UI.openPanel('credits');
     };
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLastDawn);
+} else {
+    initLastDawn();
+}
