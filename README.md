@@ -23,6 +23,12 @@ Then visit `http://localhost:8000`.
 
 ## Controls
 
+Use ↑ / ↓ and Enter or click the Solar Laboratory menu. **Continue** starts
+your first game or resumes your latest save. The **three blue bars** open
+New Game / Load Game. Help also links to the save slots and credits.
+Achievements reflect the progress in your current local saves.
+Quit stops the music and shows a screen where you can close the tab or return.
+
 | Key | Action |
 |-----|--------|
 | `A` / `D` (or Arrow Keys) | Move Left / Right |

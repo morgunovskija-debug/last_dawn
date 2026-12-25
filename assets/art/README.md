@@ -30,19 +30,19 @@ anchors chosen from their region's solid ground and platforms.
 `src/rendering/art.js` loads and caches cells asynchronously. Procedural animated
 characters and simple world objects remain loading/error fallbacks. URLs resolve
 from the script path, supporting direct file opening and deployment subfolders.
-The environments and every menu now share the same pixel-art palette and edges.
-Exact environment/UI prompts: [pixel-environment-prompts.json](pixel-environment-prompts.json).
-All assets were generated with the built-in `image_gen` tool.
+The two 1280 × 720 Solar Laboratory images were supplied for this project.
+The other environments and interface artwork use the built-in `image_gen` tool.
+[Archived environment and UI prompts](pixel-environment-prompts.json) include the earlier laboratory and menu designs.
 
 | Asset | Use |
 | --- | --- |
-| `pixel-bg-lab.png` | Abandoned solar laboratory |
+| `pixel-bg-lab.png` | Abandoned solar laboratory, opening slides and map preview |
 | `pixel-bg-wilds.png` | Aetheris landing and Forgotten Lands |
 | `pixel-bg-desert.png` | Ashen Desert |
 | `pixel-bg-cavern.png` | Underground Kingdom |
 | `pixel-bg-city.png` | Headquarters and City of the Last Light |
 | `pixel-bg-core.png` | Heart of the Sun |
-| `pixel-main-menu.png` | Title screen, with live HTML title and buttons |
+| `pixel-main-menu.png` | Title screen and button sprites for the native HTML controls |
 | `pixel-panel-frame.png` | Nine-slice frame shared by menus, dialogue and HUD |
 | `pixel-solaris-decision.png` | Final-choice dialogue portrait |
 | `pixel-hud-icons.png` | 4 × 4 weapon, potion, ability and currency icons |
@@ -55,7 +55,11 @@ labels remain live, accessible text. Exact built-in ImageGen prompt:
 Run `node tests/puzzles.browser.cjs` to check the art, selection/swapping,
 solution rewards, memory icons and mobile layout.
 
-Landscapes render through cached 640 × 360 buffers with nearest-neighbor scaling,
+The menu uses the original artwork coordinates in `src/ui/pixel-theme.css`.
+In portrait mode the two halves stack vertically. The laboratory renders directly
+at 1280 × 720 with its floor at y = 580. The camera offsets the actors and
+platforms together, keeping the original physics and save coordinates intact.
+Other landscapes render through cached 640 × 360 buffers with nearest-neighbor scaling,
 camera parallax and square motes driven by simulation time. The six landscapes
 cover all eight regions. Map cards and menu headings reuse their region artwork.
 `src/ui/pixel-theme.css` skins all panels, custom puzzles/mercy windows, dialogue,

@@ -219,7 +219,7 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 #mainMenu:not(.hidden) ~ .modal-backdrop .stat-line { gap: 16px; }
 #mainMenu:not(.hidden) ~ .modal-backdrop .stat-line > span:last-child { text-align: right; color: #8defff; }
 [data-panel='menu_load'] .item-row { flex-wrap: wrap; }
-#btnStartOver { margin-bottom: 12px !important; }
+#btnStartOver + .item-row { margin-top: 8px; }
 
 /* HUD and combat communication. */
 .hud-top-left, .corruption-widget, .slot-box, .boss-hud {
@@ -260,7 +260,8 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 .interact-prompt { background: #101b31; border: 2px solid #ffc566; font-size: 19px; box-shadow: 3px 3px #050b18; }
 
 /* Leave the laboratory wall sign and walking surface visible. */
-@media (min-width: 901px) {
+.hud[data-region='solar_lab']:has(.interact-prompt:not(.hidden)) .controls-mini { display: none; }
+@media (min-width: 641px) {
     .hud[data-region='solar_lab'] .hud-top-left {
         display: flex;
         align-items: center;
@@ -274,11 +275,26 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
     .hud[data-region='solar_lab'] .xp-row { padding: 0; border: 0; }
     .hud[data-region='solar_lab'] .hud-bottom { bottom: 12px; }
 }
+@media (min-width: 641px) and (max-width: 900px) {
+    .hud[data-region='solar_lab'] .player-badge { width: auto; }
+    .hud[data-region='solar_lab'] .player-location,
+    .hud[data-region='solar_lab'] .hud-btn span { display: none; }
+    .hud[data-region='solar_lab'] .hud-top-right { top: 12px; right: 12px; gap: 4px; }
+    .hud[data-region='solar_lab'] .companion-status { top: 165px; right: 12px; }
+}
+@media (max-width: 640px) {
+    .hud[data-region='solar_lab'] .hud-top-left { left: 4px; width: 46vw; }
+    .hud[data-region='solar_lab'] .hud-top-right { right: 4px; gap: 4px; }
+    .hud[data-region='solar_lab'] .hud-quick-buttons { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .hud[data-region='solar_lab'] .companion-status { right: 4px; top: 184px; max-width: 48vw; }
+    .hud[data-region='solar_lab'] .shards-widget { padding: 2px; gap: 2px; }
+}
 @media (max-height: 670px) {
     .hud[data-region='solar_lab'] .controls-mini { display: none; }
     .hud[data-region='solar_lab'] .hud-bottom { bottom: 4px; }
     .hud[data-region='solar_lab'] .slot-box { min-height: 0; padding-block: 1px; }
     .hud[data-region='solar_lab'] .slot-box canvas { width: 32px; height: 32px; }
+    .hud[data-region='solar_lab'] .interact-prompt { bottom: 30%; width: max-content; max-width: 90%; }
 }
 
 /* Dialogue, mercy, puzzles and cutscenes use the same visual vocabulary. */
@@ -307,6 +323,19 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 .puzzle-status, .cutscene-text { font-size: 22px; }
 .wave-controls label { font-size: 18px; }
 .cutscene-overlay { background: #060c1aef; }
+.cutscene-card { max-height: 96dvh; overflow-y: auto; }
+@media (max-height: 560px) and (orientation: landscape) {
+    .cutscene-card {
+        width: min(92vw, 900px);
+        padding: 14px;
+        display: grid;
+        grid-template-columns: 40% 1fr;
+        align-items: center;
+        gap: 12px 18px;
+    }
+    .cutscene-card .cutscene-canvas { grid-row: span 2; margin: 0; }
+    .cutscene-card .cutscene-text { font-size: 19px; line-height: 1.35; margin: 0; }
+}
 .seq-btn.lit { background: #77582d; }
 .bal-btn.selected { background: #2e4660; }
 
