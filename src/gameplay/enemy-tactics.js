@@ -12,8 +12,27 @@ LD.EnemyTactics = (() => {
         void_harbinger: { attack: 'VOID FAN - FIND THE GAP', weakness: 'resonant', hint: 'Cast Q, then strike with J', range: 500, windup: 0.84, cooldown: 2.35 }
     };
 
+    const BEHAVIOR_PROFILES = {
+        melee:         { attack: 'LUNGE SLASH - DODGE OR PARRY', weakness: 'parry',   hint: 'Parry [F] then riposte [J]', range: 145, windup: 0.62, cooldown: 1.7 },
+        shield_melee:  { attack: 'GUARD BASH - HEAVY BREAK',     weakness: 'heavy',   hint: 'Heavy [K] breaks shields', range: 115, windup: 0.74, cooldown: 1.9 },
+        heavy_armor:   { attack: 'CRUSHING SLAM - JUMP WAVE',    weakness: 'heavy',   hint: 'Charged strikes stagger armor', range: 155, windup: 0.88, cooldown: 2.3 },
+        elite:         { attack: 'ELITE CLEAVE - WATCH WINDUP',  weakness: 'heavy',   hint: 'Charged strikes break stance', range: 155, windup: 0.85, cooldown: 2.2 },
+        skitter:       { attack: 'RAPID POUNCE - BACKSTEP',      weakness: 'pierce',  hint: 'Piercing spear/bow or Pogo', range: 185, windup: 0.52, cooldown: 1.5 },
+        swooper:       { attack: 'AERIAL DIVE - UP SLASH / POGO',weakness: 'air',     hint: 'W+J Up-Slash or Aerial Pogo', range: 290, windup: 0.64, cooldown: 1.8 },
+        ambush:        { attack: 'AMBUSH SNAP - KEEP MOVING',    weakness: 'solar',   hint: 'Solar Resonator reveals & burns', range: 130, windup: 0.60, cooldown: 1.85 },
+        exploder:      { attack: 'UNSTABLE BURST - BACK OFF!',   weakness: 'pierce',  hint: 'Strike from range before burst', range: 140, windup: 0.78, cooldown: 2.4 },
+        summoner:      { attack: 'SUMMONING RITE - INTERRUPT!',  weakness: 'resonant',hint: 'Cast [Q] to interrupt summons', range: 430, windup: 0.85, cooldown: 3.1 },
+        teleporter:    { attack: 'VOID BLINK - DODGE BEHIND',    weakness: 'solar',   hint: 'Solar abilities dispel blink', range: 260, windup: 0.78, cooldown: 2.0 },
+        ranged_ground: { attack: 'BOLT VOLLEY - JUMP OR BLOCK',  weakness: 'air',     hint: 'Close distance with Dash', range: 440, windup: 0.66, cooldown: 1.9 },
+        ranged_fly:    { attack: 'ARCANE VOLLEY - WEAVE GAP',    weakness: 'air',     hint: 'Aerial slash or reflected orb', range: 460, windup: 0.70, cooldown: 2.0 },
+        ranged_heavy:  { attack: 'SIEGE MORTAR - KEEP MOVING',   weakness: 'solar',   hint: 'Solar abilities overload core', range: 500, windup: 0.96, cooldown: 2.5 }
+    };
+
     function profile(type) {
-        return profiles[type] || { attack: 'Timid companion', weakness: null, hint: 'Talk and offer kindness', range: 70, windup: 0.7, cooldown: 2.6 };
+        if (profiles[type]) return profiles[type];
+        const cat = LD.Enemies.catalogue[type];
+        if (cat && BEHAVIOR_PROFILES[cat.behavior]) return BEHAVIOR_PROFILES[cat.behavior];
+        return { attack: 'Timid companion', weakness: null, hint: 'Talk and offer kindness', range: 70, windup: 0.7, cooldown: 2.6 };
     }
 
     function projectile(en, angle, extra = {}) {
@@ -96,6 +115,39 @@ LD.EnemyTactics = (() => {
             const angle = Math.atan2(en.targetY - cy, en.targetX - cx);
             const spread = en.type === 'void_harbinger' ? [-0.42, -0.21, 0, 0.21, 0.42] : [-0.13, 0.13];
             for (const offset of spread) projectile(en, angle + offset);
+        } else if (en.behavior === 'teleporter') {
+            en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.targetX - en.w / 2 - en.facing * 32));
+            hit(78, 76);
+            LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#9d77ee', 12, 150);
+        } else if (en.behavior === 'summoner') {
+            const existingSummons = (LD.Enemies.list || []).filter(e => !e.dead && e.isSummon).length;
+            if (existingSummons < 3 && en.summonType) {
+                LD.Enemies.spawnSummon(en.summonType, cx + en.facing * 60, en.y);
+            } else {
+                const angle = Math.atan2(en.targetY - cy, en.targetX - cx);
+                for (const offset of [-0.18, 0.18]) projectile(en, angle + offset);
+            }
+        } else if (en.behavior === 'exploder') {
+            LD.Engine.spawnBurst(cx, cy, '#fb923c', 18, 190);
+            for (let i = 0; i < 6; i++) {
+                const ang = (Math.PI * 2 / 6) * i;
+                projectile(en, ang, { r: 8, dmg: Math.round(en.dmg * 0.9), life: 1.5 });
+            }
+        } else if (en.behavior === 'heavy_armor' || en.behavior === 'elite') {
+            if (Math.abs(playerX - cx) < 150 && p.y + p.h > reg.groundY - 30) p.takeDamage(en.dmg, en.facing);
+            for (const dir of [-1, 1]) {
+                LD.Engine.spawnProjectile({ x: cx, y: reg.groundY - 12, vx: dir * 320, vy: 0, r: 10, dmg: en.dmg, team: 'enemy', life: 1.5, color: '#fbbf24' });
+            }
+            LD.Engine.addShake(6, 0.15);
+        } else if (en.behavior === 'ranged_ground' || en.behavior === 'ranged_fly' || en.behavior === 'ranged_heavy') {
+            const angle = Math.atan2(en.targetY - cy, en.targetX - cx);
+            const spread = en.behavior === 'ranged_heavy' ? [-0.24, 0, 0.24] : [-0.12, 0.12];
+            for (const offset of spread) projectile(en, angle + offset);
+        } else if (en.behavior === 'swooper' || en.behavior === 'skitter') {
+            const travel = Math.min(185, Math.abs(en.targetX - cx));
+            en.x = Math.max(40, Math.min(reg.width - en.w - 40, en.x + en.facing * travel));
+            hit(74, 72);
+            LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h - 4, '#7dd3fc', 8, 110);
         } else {
             hit(86);
         }
@@ -147,7 +199,7 @@ LD.EnemyTactics = (() => {
 
         en.facing = dx >= 0 ? 1 : -1;
         const ranged = en.behavior.startsWith('ranged');
-        en.shielded = ['ancient_sentinel', 'elite_warden'].includes(en.type) && distance > 80;
+        en.shielded = (['ancient_sentinel', 'elite_warden'].includes(en.type) || en.behavior === 'shield_melee' || en.behavior === 'heavy_armor') && distance > 80;
         en.vx = Math.abs(dx) > (ranged ? 240 : info.range * 0.8) ? en.facing * en.spd
             : ranged && Math.abs(dx) < 135 ? -en.facing * en.spd * 0.5 : 0;
         en.attackTimer -= dt;

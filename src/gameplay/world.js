@@ -23,6 +23,13 @@ LD.World = (() => {
         resolvedEnemies: [],
         groundLoot: [],
         stormTimer: 0,
+        timeSlowTimer: 0,
+        echoRevealTimer: 0,
+        brokenWalls: [],
+        tempPlatforms: [],
+        movingPlatStates: [],
+        crumbleStates: {},
+        fallingHazardStates: [],
         companionTick: 0,
         hazardCooldown: 0,
         nearbyInteractable: null
@@ -31,6 +38,13 @@ LD.World = (() => {
     function reset() {
         state.region = null;
         state.stormTimer = 0;
+        state.timeSlowTimer = 0;
+        state.echoRevealTimer = 0;
+        state.brokenWalls = [];
+        state.tempPlatforms = [];
+        state.movingPlatStates = [];
+        state.crumbleStates = {};
+        state.fallingHazardStates = [];
         state.companionTick = 0;
         state.hazardCooldown = 0;
         state.nearbyInteractable = null;
@@ -96,6 +110,12 @@ LD.World = (() => {
 
         LD.Engine.state.projectiles = [];
         state.groundLoot = [];
+        state.tempPlatforms = [];
+        state.crumbleStates = {};
+        state.movingPlatStates = (reg.movingPlatforms || []).map(mp => ({ ...mp, _dx: 0 }));
+        state.fallingHazardStates = (reg.fallingHazards || []).map((fh, i) => ({
+            ...fh, active: false, fallY: fh.y, timer: 1.0 + i * 0.7
+        }));
         LD.Bosses.clear();
         LD.Enemies.spawnForRegion(reg);
 
@@ -118,6 +138,16 @@ LD.World = (() => {
             LD.Quests.start('q_first_contact', true);
         } else if (regionId === 'forgotten_lands') {
             LD.Quests.start('q_awakening', true);
+        } else if (regionId === 'overgrown_wilds') {
+            LD.Quests.start('q_wilds_spire', true);
+        } else if (regionId === 'crystal_caverns') {
+            LD.Quests.start('q_crystal_deep', true);
+        } else if (regionId === 'sunken_archives') {
+            LD.Quests.start('q_sunken_lore', true);
+        } else if (regionId === 'solar_observatory') {
+            LD.Quests.start('q_observatory_sky', true);
+        } else if (regionId === 'the_abyss') {
+            LD.Quests.start('q_abyss_depths', true);
         } else if (regionId === 'ashen_desert') {
             LD.Quests.start('q_sun_phoenix', true);
             LD.Quests.completeObjective('q_sun_phoenix', 'visit_desert');
@@ -131,6 +161,77 @@ LD.World = (() => {
             LD.Quests.start('q_heart_dawn', true);
             LD.Quests.completeObjective('q_heart_dawn', 'visit_heart');
         }
+    }
+
+    function getActiveBreakableWalls() {
+        const reg = state.region;
+        if (!reg) return [];
+        return (reg.breakableWalls || []).filter(bw => !state.brokenWalls.includes(bw.id));
+    }
+
+    function breakWallsInRadius(cx, cy, r, voidOnly = false) {
+        const reg = state.region;
+        if (!reg) return 0;
+        let broken = 0;
+        for (const bw of (reg.breakableWalls || [])) {
+            if (state.brokenWalls.includes(bw.id)) continue;
+            if (!voidOnly && bw.requiresVoid) continue;
+            const bwx = bw.x + bw.w / 2;
+            const bwy = bw.y + bw.h / 2;
+            if (Math.hypot(cx - bwx, cy - bwy) <= r + Math.max(bw.w, bw.h) * 0.5) {
+                state.brokenWalls.push(bw.id);
+                broken++;
+                LD.Engine.spawnBurst(bwx, bwy, '#fbbf24', 18, 200);
+                LD.Audio.playSFX('heavy');
+                LD.UI.toast('Secret Passage Uncovered!');
+            }
+        }
+        return broken;
+    }
+
+    function spawnTempPlatform(x, y, w, h, life = 7) {
+        state.tempPlatforms.push({ x, y, w, h, oneWay: true, life, maxLife: life });
+    }
+
+    function triggerCrumble(cr) {
+        const st = state.crumbleStates[cr.id];
+        if (!st) {
+            state.crumbleStates[cr.id] = { phase: 'shaking', timer: 0.7 };
+        }
+    }
+
+    function activateNearResonance(cx, cy, r = 180) {
+        const reg = state.region;
+        if (!reg) return;
+        for (const m of (reg.mechanisms || [])) {
+            const pos = getObjectBounds(m, 'mechanism');
+            if (Math.hypot(cx - pos.x, cy - pos.y) <= r) activateMechanism(m);
+        }
+        breakWallsInRadius(cx, cy, r, false);
+    }
+
+    function getAllSolidPlatforms() {
+        const reg = state.region;
+        if (!reg) return [];
+        const list = [...(reg.platforms || [])];
+        for (const mp of state.movingPlatStates) {
+            list.push({ x: mp.x, y: mp.y, w: mp.w, h: mp.h, oneWay: true, _dx: mp._dx });
+        }
+        for (const cr of (reg.crumblingPlatforms || [])) {
+            const st = state.crumbleStates[cr.id];
+            if (!st || st.phase !== 'gone') {
+                list.push({ x: cr.x, y: cr.y, w: cr.w, h: cr.h, oneWay: true, _crumbleRef: cr });
+            }
+        }
+        for (const tp of state.tempPlatforms) {
+            list.push({ x: tp.x, y: tp.y, w: tp.w, h: tp.h, oneWay: true });
+        }
+        if (state.echoRevealTimer > 0) {
+            for (const ip of (reg.invisiblePlatforms || [])) {
+                list.push({ x: ip.x, y: ip.y, w: ip.w, h: ip.h, oneWay: true });
+            }
+        }
+        return list;
     }
 
     function dropLoot(x, y, itemId = null, shards = 0) {
@@ -264,6 +365,27 @@ LD.World = (() => {
                     LD.SaveSystem.autosave();
                     LD.UI.toast('You woke up on Planet Aetheris! Talk [T] to Pip & Bzz-7 or fight them!');
                 });
+            } else if (it.type === 'ability_shrine') {
+                LD.Player.unlockMovement(it.ability, it.label.replace(/^[^:]+:\s*/, ''));
+                state.flags[`learned_${it.ability}`] = true;
+                if (it.ability === 'wall_jump') LD.Quests.completeObjective('q_wilds_spire', 'learn_wall_jump');
+                LD.Engine.spawnBurst(it.x, it.y, '#38bdf8', 24, 210);
+            } else if (it.type === 'boss_altar') {
+                if (it.requiresBoss && !state.flags[`${it.requiresBoss}_resolved`]) {
+                    LD.UI.toast(`Resolve ${it.requiresBoss.toUpperCase()} first before challenging this altar!`);
+                    return true;
+                }
+                if (state.flags[`${it.bossId}_resolved`]) {
+                    LD.UI.toast('This guardian challenge has already been resolved.');
+                    return true;
+                }
+                LD.Bosses.spawn({
+                    bossId: it.bossId,
+                    arenaMinX: Math.max(0, it.x - 420),
+                    arenaMaxX: Math.min(state.region.width, it.x + 560),
+                    spawnX: Math.min(state.region.width - 140, it.x + 260),
+                    spawnY: it.y - 40
+                });
             } else if (it.type === 'portal') {
                 if (it.requiresBoss && !state.flags[`${it.requiresBoss}_resolved`]) {
                     LD.UI.toast(`Resolve ${it.requiresBoss.toUpperCase()} first (Spare or Defeat)!`);
@@ -271,6 +393,10 @@ LD.World = (() => {
                 }
                 if (it.requiresFlag && !state.flags[it.requiresFlag]) {
                     LD.UI.toast('Solve the gate puzzle nearby first!');
+                    return true;
+                }
+                if (it.requiresAbility && !LD.Player.hasMovement(it.requiresAbility)) {
+                    LD.UI.toast(`Requires movement ability: ${it.requiresAbility.replace('_', ' ')}!`);
                     return true;
                 }
                 LD.Audio.playSFX('solar');
@@ -325,11 +451,64 @@ LD.World = (() => {
         LD.Companions.refreshQuests();
     }
 
-    function update(dt) {
+    function update(dt, worldDt = dt) {
         const reg = state.region;
         if (!reg) return;
 
         state.stormTimer += dt;
+        if (state.timeSlowTimer > 0) state.timeSlowTimer = Math.max(0, state.timeSlowTimer - dt);
+        if (state.echoRevealTimer > 0) state.echoRevealTimer = Math.max(0, state.echoRevealTimer - dt);
+
+        // Moving platforms update
+        for (const mp of state.movingPlatStates) {
+            const oldX = mp.x;
+            mp.x += (mp.vx || 0) * worldDt;
+            mp.y += (mp.vy || 0) * worldDt;
+            if (mp.x <= mp.minX) { mp.x = mp.minX; mp.vx = Math.abs(mp.vx || 0); }
+            if (mp.x >= mp.maxX) { mp.x = mp.maxX; mp.vx = -Math.abs(mp.vx || 0); }
+            if (mp.y <= mp.minY) { mp.y = mp.minY; mp.vy = Math.abs(mp.vy || 0); }
+            if (mp.y >= mp.maxY) { mp.y = mp.maxY; mp.vy = -Math.abs(mp.vy || 0); }
+            mp._dx = mp.x - oldX;
+        }
+        // Crumbling platforms update
+        for (const id of Object.keys(state.crumbleStates)) {
+            const st = state.crumbleStates[id];
+            st.timer -= dt;
+            if (st.phase === 'shaking' && st.timer <= 0) {
+                st.phase = 'gone';
+                st.timer = 2.4;
+            } else if (st.phase === 'gone' && st.timer <= 0) {
+                delete state.crumbleStates[id];
+            }
+        }
+        // Temp crystal platforms update
+        for (let i = state.tempPlatforms.length - 1; i >= 0; i--) {
+            state.tempPlatforms[i].life -= dt;
+            if (state.tempPlatforms[i].life <= 0) state.tempPlatforms.splice(i, 1);
+        }
+        // Falling hazards update
+        const p = LD.Player;
+        for (const fh of state.fallingHazardStates) {
+            if (!fh.active) {
+                fh.timer -= worldDt;
+                if (fh.timer <= 0 && Math.abs((p.x + p.w / 2) - fh.x) < 420) {
+                    fh.active = true;
+                    fh.fallY = fh.y;
+                }
+            } else {
+                fh.fallY += 420 * worldDt;
+                if (LD.Engine.rectOverlap(p.x, p.y, p.w, p.h, fh.x - fh.w / 2, fh.fallY, fh.w, 34)) {
+                    p.takeDamage(fh.dmg || 16, p.facing * -1);
+                    fh.active = false;
+                    fh.timer = fh.period || 3.0;
+                } else if (fh.fallY > reg.groundY) {
+                    LD.Engine.spawnBurst(fh.x, reg.groundY, '#7dd3fc', 8, 120);
+                    fh.active = false;
+                    fh.timer = fh.period || 3.0;
+                }
+            }
+        }
+
         const spawnChance = 0.08 + (state.corruption / 100) * 0.25;
         if (Math.random() < spawnChance) {
             const cam = LD.Engine.state.camera;
@@ -339,18 +518,32 @@ LD.World = (() => {
             LD.Engine.spawnParticle(px, py, -22 - state.corruption * 0.3, 24, col, 3, 1.4, 0);
         }
 
-        // Boss trigger check
+        // Major & Mini Boss trigger checks
         if (reg.bossTrigger && !state.flags[`${reg.bossTrigger.bossId}_resolved`] && !LD.Bosses.active) {
             if (LD.Player.x >= reg.bossTrigger.triggerX) {
                 LD.Bosses.spawn(reg.bossTrigger);
             }
         }
+        if (!LD.Bosses.active) {
+            for (const mb of (reg.miniBosses || [])) {
+                if (!state.flags[`${mb.bossId}_resolved`] && LD.Player.x >= mb.triggerX) {
+                    LD.Bosses.spawn(mb);
+                    break;
+                }
+            }
+        }
 
-        // Ground loot physics & pickup
-        const p = LD.Player;
+        // Ground loot physics, Magnet & pickup
+        const hasMagnet = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('loot_magnet');
         for (let i = state.groundLoot.length - 1; i >= 0; i--) {
             const l = state.groundLoot[i];
             l.vy += 800 * dt;
+            if (hasMagnet && Math.hypot((p.x + p.w / 2) - l.x, (p.y + p.h / 2) - l.y) < 320) {
+                const dx = (p.x + p.w / 2) - l.x;
+                const dy = (p.y + p.h / 2) - l.y;
+                l.vx = dx * 4.5;
+                l.vy = dy * 4.5;
+            }
             l.x += l.vx * dt;
             l.y += l.vy * dt;
             if (l.y >= reg.groundY - 10) {
@@ -371,10 +564,13 @@ LD.World = (() => {
             }
         }
 
-        // Environmental hazards
+        // Environmental hazards (Briar Sovereign Crown grants immunity to thorns)
+        const eqFx = LD.Inventory.getEquipmentBonuses().uniqueEffects;
         if (state.hazardCooldown > 0) state.hazardCooldown -= dt;
         const hazardMit = Math.max(0.4, 1 - (state.hqLevels.defenses || 0) * 0.12);
         for (const hz of reg.hazards || []) {
+            if (hz.type === 'thorns' && eqFx.has('thorn_ward')) continue;
+            if (p.shadowPhaseTimer > 0) continue;
             if (LD.Engine.rectOverlap(p.x, p.y, p.w, p.h, hz.x, hz.y, hz.w, hz.h)) {
                 if (state.hazardCooldown <= 0) {
                     p.takeDamage(Math.max(1, Math.round(hz.dmg * hazardMit)), p.facing * -1);
@@ -420,6 +616,10 @@ LD.World = (() => {
             const x = Math.round(-(drawW - w) * progress);
             const y = Math.round(-(drawH - h) * 0.25 - cam.y * 0.035);
             ctx.drawImage(scenery, x, y, drawW, drawH);
+            if (state.currentRegionId === 'solar_lab') {
+                ctx.fillStyle = 'rgba(34, 22, 83, 0.28)';
+                ctx.fillRect(0, 0, w, h);
+            }
             const time = state.stormTimer;
             ctx.save();
             for (let i = 0; i < 18; i++) {
@@ -493,9 +693,9 @@ LD.World = (() => {
         // Platforms & Colorful Pixel Tile Courses
         for (const pl of reg.platforms) {
             if (pl.x + pl.w < cam.x - 40 || pl.x > cam.x + cam.w + 40) continue;
-            ctx.fillStyle = reg.palette.ground;
+            ctx.fillStyle = pl.icy ? '#1e3a5f' : reg.palette.ground;
             ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
-            ctx.fillStyle = reg.palette.trim;
+            ctx.fillStyle = pl.icy ? '#e0f2fe' : reg.palette.trim;
             ctx.fillRect(pl.x, pl.y, pl.w, 8);
             ctx.fillStyle = 'rgba(0,0,0,0.28)';
             for (let tx = pl.x; tx < pl.x + pl.w; tx += 32) {
@@ -503,15 +703,239 @@ LD.World = (() => {
             }
         }
 
+        // Interior climbable/barrier walls
+        for (const w of reg.walls || []) {
+            if (w.x < 0 || w.x >= reg.width) continue;
+            ctx.fillStyle = reg.palette.ground;
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = reg.palette.trim;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+        }
+
+        // Breakable Secret Walls
+        const hasSecretSense = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('secret_sense');
+        for (const bw of getActiveBreakableWalls()) {
+            ctx.fillStyle = '#3f2e24';
+            ctx.fillRect(bw.x, bw.y, bw.w, bw.h);
+            ctx.strokeStyle = (hasSecretSense || state.echoRevealTimer > 0) ? '#c084fc' : '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(bw.x, bw.y, bw.w, bw.h);
+            ctx.beginPath();
+            ctx.moveTo(bw.x + 4, bw.y + 10);
+            ctx.lineTo(bw.x + bw.w - 4, bw.y + bw.h * 0.45);
+            ctx.lineTo(bw.x + 6, bw.y + bw.h * 0.85);
+            ctx.stroke();
+        }
+
+        // Moving Platforms
+        for (const mp of state.movingPlatStates) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(mp.x, mp.y, mp.w, 5);
+        }
+
+        // Crumbling Platforms
+        for (const cr of (reg.crumblingPlatforms || [])) {
+            const st = state.crumbleStates[cr.id];
+            if (st && st.phase === 'gone') continue;
+            const shakeX = (st && st.phase === 'shaking') ? (Math.sin(time * 50) * 3) : 0;
+            ctx.fillStyle = st ? '#78350f' : '#4b3621';
+            ctx.fillRect(cr.x + shakeX, cr.y, cr.w, cr.h);
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(cr.x + shakeX, cr.y, cr.w, 4);
+        }
+
+        // Temporary Crystal Platforms & Echo-Revealed Invisible Platforms
+        for (const tp of state.tempPlatforms) {
+            ctx.fillStyle = 'rgba(96, 165, 250, 0.72)';
+            ctx.fillRect(tp.x, tp.y, tp.w, tp.h);
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.strokeRect(tp.x, tp.y, tp.w, tp.h);
+        }
+        if (state.echoRevealTimer > 0) {
+            for (const ip of (reg.invisiblePlatforms || [])) {
+                ctx.fillStyle = 'rgba(165, 243, 252, 0.55)';
+                ctx.fillRect(ip.x, ip.y, ip.w, ip.h);
+                ctx.strokeStyle = '#a5f3fc';
+                ctx.strokeRect(ip.x, ip.y, ip.w, ip.h);
+            }
+        }
+
+        // Bounce Pads
+        for (const bp of (reg.bouncePads || [])) {
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(bp.x, bp.y + 6, bp.w, bp.h - 6);
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(bp.x - 2, bp.y, bp.w + 4, 8);
+        }
+
+        // Falling Crystal / Icicle Hazards
+        for (const fh of state.fallingHazardStates) {
+            const drawY = fh.active ? fh.fallY : fh.y;
+            ctx.fillStyle = fh.timer < 0.7 ? '#fde047' : '#7dd3fc';
+            ctx.beginPath();
+            ctx.moveTo(fh.x - fh.w / 2, drawY);
+            ctx.lineTo(fh.x + fh.w / 2, drawY);
+            ctx.lineTo(fh.x, drawY + 32);
+            ctx.closePath();
+            ctx.fill();
+        }
+
         // Lab decorations
         if (reg.id === 'solar_lab') {
+            ctx.save();
             for (let lx = 260; lx < 1650; lx += 320) {
                 ctx.fillStyle = '#0f172a';
                 ctx.fillRect(lx, 380, 44, 120);
                 ctx.fillStyle = '#38bdf8';
                 ctx.fillRect(lx + 8, 396, 28, 70);
             }
+
+            // A cracked observation window and violet moon frame the dead solar array.
+            ctx.fillStyle = '#0a0b20';
+            ctx.fillRect(500, 60, 730, 320);
+            const glass = ctx.createLinearGradient(0, 70, 0, 370);
+            glass.addColorStop(0, '#1b1851');
+            glass.addColorStop(0.55, '#17163f');
+            glass.addColorStop(1, '#0c102b');
+            ctx.fillStyle = glass;
+            ctx.fillRect(511, 71, 708, 298);
+            ctx.fillStyle = '#32275f';
+            ctx.fillRect(520, 262, 690, 96);
+            ctx.fillStyle = '#211b4f';
+            for (let bx = 520; bx < 1210; bx += 74) {
+                const bh = 25 + (Math.floor(bx / 74) % 4) * 11;
+                ctx.fillRect(bx, 358 - bh, 40, bh);
+                ctx.fillRect(bx + 13, 346 - bh, 15, 13);
+            }
+
+            // Blocky moon and cloud bands outside the glass.
+            ctx.fillStyle = '#6757b0';
+            ctx.fillRect(694, 122, 74, 12);
+            ctx.fillRect(682, 134, 98, 76);
+            ctx.fillRect(694, 210, 74, 12);
+            ctx.fillStyle = '#8270d2';
+            ctx.fillRect(706, 110, 50, 12);
+            ctx.fillRect(670, 158, 12, 38);
+            ctx.fillRect(780, 146, 12, 38);
+            ctx.fillStyle = '#4d438f';
+            ctx.fillRect(707, 146, 16, 13);
+            ctx.fillRect(749, 177, 19, 14);
+            ctx.fillRect(532, 228, 115, 10);
+            ctx.fillRect(826, 245, 175, 9);
+            ctx.fillRect(1052, 214, 125, 10);
+
+            // Heavy window mullions, chipped glass and cold ceiling lights.
+            ctx.fillStyle = '#25234e';
+            ctx.fillRect(500, 60, 730, 14);
+            ctx.fillRect(500, 366, 730, 14);
+            ctx.fillRect(500, 60, 14, 320);
+            ctx.fillRect(1216, 60, 14, 320);
+            ctx.fillRect(736, 72, 10, 294);
+            ctx.fillRect(982, 72, 10, 294);
+            ctx.fillRect(512, 214, 704, 8);
+            ctx.fillStyle = '#7066c4';
+            ctx.fillRect(540, 78, 70, 5);
+            ctx.fillRect(678, 78, 70, 5);
+            ctx.fillRect(862, 78, 70, 5);
+            ctx.fillRect(1068, 78, 70, 5);
+            ctx.strokeStyle = '#9389df';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(644, 104); ctx.lineTo(620, 153); ctx.lineTo(652, 182); ctx.lineTo(636, 215);
+            ctx.moveTo(1060, 108); ctx.lineTo(1038, 162); ctx.lineTo(1068, 184); ctx.lineTo(1049, 218);
+            ctx.stroke();
+
+            // Solar panel on a tilting pedestal.
+            ctx.fillStyle = '#29264d';
+            ctx.fillRect(1050, 348, 28, 133);
+            ctx.fillRect(998, 478, 150, 13);
+            ctx.fillStyle = '#443d79';
+            ctx.fillRect(1039, 454, 48, 23);
+            ctx.save();
+            ctx.translate(1050, 292);
+            ctx.rotate(-0.28);
+            ctx.fillStyle = '#11183e';
+            ctx.fillRect(-145, -62, 290, 124);
+            ctx.strokeStyle = '#aaa0ff';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(-145, -62, 290, 124);
+            ctx.strokeStyle = '#555db4';
+            ctx.lineWidth = 2;
+            for (let px = -110; px <= 110; px += 44) {
+                ctx.beginPath(); ctx.moveTo(px, -58); ctx.lineTo(px, 58); ctx.stroke();
+            }
+            for (let py = -31; py <= 31; py += 31) {
+                ctx.beginPath(); ctx.moveTo(-141, py); ctx.lineTo(141, py); ctx.stroke();
+            }
+            ctx.fillStyle = '#333b83';
+            ctx.fillRect(-130, -48, 42, 22);
+            ctx.fillRect(-42, -48, 42, 22);
+            ctx.fillRect(46, -48, 42, 22);
+            ctx.fillRect(-86, 4, 42, 22);
+            ctx.fillRect(2, 4, 42, 22);
+            ctx.fillRect(90, 4, 42, 22);
+            ctx.restore();
+
+            // Work benches, instrument screens and the offline facility sign.
+            ctx.fillStyle = '#17172f';
+            ctx.fillRect(272, 418, 225, 22);
+            ctx.fillRect(290, 440, 16, 56);
+            ctx.fillRect(462, 440, 16, 56);
+            ctx.fillRect(1296, 414, 180, 24);
+            ctx.fillRect(1310, 438, 18, 58);
+            ctx.fillRect(1445, 438, 18, 58);
+            ctx.fillStyle = '#24224f';
+            ctx.fillRect(330, 374, 145, 45);
+            ctx.fillRect(1322, 340, 126, 67);
+            ctx.fillStyle = '#6460be';
+            ctx.fillRect(341, 385, 82, 4);
+            ctx.fillRect(341, 397, 61, 4);
+            ctx.fillStyle = '#46c9ff';
+            ctx.fillRect(1340, 354, 28, 22);
+            ctx.fillRect(1380, 352, 8, 37);
+            ctx.fillRect(1395, 360, 8, 29);
+            ctx.fillRect(1410, 345, 8, 44);
+            ctx.fillStyle = '#111127';
+            ctx.fillRect(80, 120, 236, 104);
+            ctx.fillStyle = '#514b9a';
+            ctx.fillRect(80, 120, 236, 7);
+            ctx.fillRect(80, 217, 236, 7);
+            ctx.fillRect(80, 120, 7, 104);
+            ctx.fillRect(309, 120, 7, 104);
+            ctx.fillStyle = '#7771cf';
+            ctx.font = 'bold 20px monospace';
+            ctx.fillText('SOLAR', 104, 158);
+            ctx.fillText('LABORATORY', 104, 184);
+            ctx.fillStyle = '#d94d70';
+            ctx.fillRect(105, 198, 10, 10);
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText('OFFLINE', 122, 208);
+
+            // Hanging vines and the striped caution rail echo the reference room.
+            ctx.fillStyle = '#295544';
+            for (const vx of [186, 244, 575, 1202, 1510]) {
+                for (let vy = 0; vy < 6; vy++) {
+                    const bend = vy % 2 ? 5 : 0;
+                    ctx.fillRect(vx + bend, 40 + vy * 21, 8, 20);
+                    ctx.fillStyle = '#3a7657';
+                    ctx.fillRect(vx - 9 + bend, 49 + vy * 21, 12, 7);
+                    ctx.fillStyle = '#295544';
+                }
+            }
+            ctx.fillStyle = '#121326';
+            ctx.fillRect(700, 486, 358, 14);
+            for (let sx = 704; sx < 1050; sx += 32) {
+                ctx.fillStyle = '#d6a53d';
+                ctx.beginPath();
+                ctx.moveTo(sx, 498); ctx.lineTo(sx + 13, 486); ctx.lineTo(sx + 23, 486); ctx.lineTo(sx + 10, 498);
+                ctx.fill();
+            }
         }
+
+        if (reg.id === 'solar_lab') ctx.restore();
 
         // HQ Stations
         if (reg.id === 'hq') {
@@ -674,6 +1098,12 @@ LD.World = (() => {
         interact,
         activateMechanism,
         completeMechanismPuzzle,
+        getActiveBreakableWalls,
+        breakWallsInRadius,
+        spawnTempPlatform,
+        triggerCrumble,
+        activateNearResonance,
+        getAllSolidPlatforms,
         update,
         renderMenuSky,
         renderBackground,

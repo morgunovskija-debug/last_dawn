@@ -37,6 +37,11 @@ LD.Player = (() => {
         dead: false,
         charging: false, chargeTime: 0, riposteTimer: 0, resonantTimer: 0,
         attackChain: [], comboName: '', comboDisplayTimer: 0,
+        airJumpsLeft: 0, airDashUsed: false, wallDir: 0, onIcy: false,
+        crystalDashCharging: false, crystalDashCharge: 0, crystalDashTimer: 0, crystalDashDir: 1,
+        shadowPhaseTimer: 0, gravityFlipTimer: 0, groundSlamming: false,
+        secondWindUsedRegion: null,
+        unlockedMovement: [],
 
         // Base & Computed Stats
         level: 1,
@@ -63,6 +68,11 @@ LD.Player = (() => {
         p.attackState = null;
         p.attackHitDone = false;
         p.comboStep = 0;
+        p.wallDir = 0;
+        p.airDashUsed = false;
+        p.crystalDashCharging = false;
+        p.crystalDashCharge = 0;
+        p.groundSlamming = false;
         for (const key of Object.keys(p)) {
             if (key.endsWith('Timer') || key === 'dodgeCooldown' || key === 'parryWindow' || key === 'attackDuration') p[key] = 0;
         }
@@ -75,10 +85,36 @@ LD.Player = (() => {
         p.level = 1; p.xp = 0; p.xpNext = 100; p.skillPoints = 0;
         p.skills = { vigor: 0, mastery: 0, resonatorFlow: 0, ironWill: 0 };
         p.unlockedAbilities = ['solar_burst', 'energy_absorb', 'ancient_pulse'];
+        p.unlockedMovement = [];
+        p.secondWindUsedRegion = null;
         p.activeAbilityIdx = 0;
         p.shieldTimer = 0;
         recalcStats();
         p.hp = p.maxHp; p.stamina = p.maxStamina; p.solar = 60;
+    }
+
+    function hasMovement(id) {
+        return p.unlockedMovement.includes(id);
+    }
+
+    function unlockMovement(id, label) {
+        if (!p.unlockedMovement.includes(id)) {
+            p.unlockedMovement.push(id);
+            LD.Audio.playSFX('levelup');
+            LD.UI.toast(`Movement Unlocked: ${label || id}!`);
+        }
+    }
+
+    function pogoBounce() {
+        const eq = LD.Inventory.getEquipmentBonuses();
+        const boost = eq.uniqueEffects.has('pogo_master') ? 1.25 : 1.0;
+        p.vy = -520 * boost;
+        p.airDashUsed = false;
+        if (eq.uniqueEffects.has('pogo_master') || hasMovement('double_jump')) {
+            const extra = (hasMovement('double_jump') ? 1 : 0) + (eq.uniqueEffects.has('phoenix_jump') ? 1 : 0);
+            p.airJumpsLeft = Math.max(p.airJumpsLeft, extra);
+        }
+        LD.Audio.playSFX('jump');
     }
 
     const SKILL_MAX_RANK = 5;
@@ -253,8 +289,9 @@ LD.Player = (() => {
     }
 
     function takeDamage(rawDmg, knockDir = 1) {
-        if (p.dead || p.invulnTimer > 0) return;
+        if (p.dead || p.invulnTimer > 0 || p.shadowPhaseTimer > 0) return;
 
+        const eq = LD.Inventory.getEquipmentBonuses();
         // Parry check
         if (p.blocking && p.parryWindow > 0) {
             LD.Audio.playSFX('parry');
@@ -265,7 +302,13 @@ LD.Player = (() => {
             p.stamina = Math.min(p.maxStamina, p.stamina + 20);
             p.riposteTimer = 1.2;
             p.charging = false;
-            LD.Engine.spawnText(p.x + p.w / 2, p.y - 30, 'J: RIPOSTE', '#76dfeb', 14);
+            if (eq.uniqueEffects.has('kill_siphon')) p.heal(8);
+            if (eq.uniqueEffects.has('blood_counter')) {
+                LD.Combat.areaAttack(p.x + p.w / 2 + p.facing * 35, p.y + p.h / 2, 100, Math.round(p.atk * 2.2), true);
+                LD.Engine.spawnText(p.x + p.w / 2, p.y - 44, 'BLOOD COUNTER!', '#f43f5e', 14);
+            } else {
+                LD.Engine.spawnText(p.x + p.w / 2, p.y - 30, 'J: RIPOSTE', '#76dfeb', 14);
+            }
             return;
         }
 
@@ -277,10 +320,21 @@ LD.Player = (() => {
         if (p.shieldTimer > 0) dmg = Math.max(1, Math.round(dmg * 0.4));
 
         p.hp = Math.max(0, p.hp - dmg);
+        if (p.hp <= 0 && eq.uniqueEffects.has('second_wind') && p.secondWindUsedRegion !== LD.World.state.currentRegionId) {
+            p.secondWindUsedRegion = LD.World.state.currentRegionId;
+            p.hp = Math.max(1, Math.round(p.maxHp * 0.3));
+            p.invulnTimer = 1.4;
+            LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h / 2, 150, Math.round(p.atk * 2.4), true);
+            LD.Engine.spawnText(p.x + p.w / 2, p.y - 24, 'SANCTUARY OATH!', '#fde047', 16);
+            LD.Audio.playSFX('levelup');
+            return;
+        }
         p.hurtTimer = 0.25;
         p.invulnTimer = 0.65;
-        p.vx = knockDir * 210;
-        p.vy = -170;
+        if (!(eq.uniqueEffects.has('charged_poise') && p.charging)) {
+            p.vx = knockDir * 210;
+            p.vy = -170;
+        }
 
         LD.Audio.playSFX('hurt');
         LD.Engine.addShake(6, 0.16);
@@ -326,12 +380,18 @@ LD.Player = (() => {
         if (p.resonatorTimer > 0) p.resonatorTimer -= dt;
         if (p.absorbTimer > 0) p.absorbTimer -= dt;
         if (p.shieldTimer > 0) p.shieldTimer -= dt;
+        if (p.shadowPhaseTimer > 0) p.shadowPhaseTimer -= dt;
+        if (p.gravityFlipTimer > 0) p.gravityFlipTimer -= dt;
+        if (p.crystalDashTimer > 0) p.crystalDashTimer -= dt;
         if (p.riposteTimer > 0) p.riposteTimer -= dt;
         if (p.resonantTimer > 0) p.resonantTimer -= dt;
         if (p.comboDisplayTimer > 0) p.comboDisplayTimer -= dt;
         if (p.comboResetTimer > 0) {
             p.comboResetTimer -= dt;
             if (p.comboResetTimer <= 0) p.comboStep = 0;
+        }
+        if (eq.uniqueEffects.has('mercy_boost') && !p.attackState && Math.abs(p.vx) > 20 && p.hp < p.maxHp) {
+            p.hp = Math.min(p.maxHp, p.hp + 2.2 * dt);
         }
 
         // Controls
@@ -349,6 +409,8 @@ LD.Player = (() => {
         if (E.wasPressed('heal')) useQuickPotion();
         if (E.wasPressed('switchWeapon')) LD.Inventory.cycleWeapon();
         if (E.wasPressed('resonator')) castResonator();
+        if (E.wasPressed('artifact') && LD.Artifacts) LD.Artifacts.useActive();
+        if (E.wasPressed('cycleArtifact') && LD.Artifacts) LD.Artifacts.cycleActive();
         if (E.wasPressed('pip')) LD.Companions.assist('pip');
         if (E.wasPressed('bzz7')) LD.Companions.assist('bzz7');
 
@@ -357,90 +419,196 @@ LD.Player = (() => {
         p.blocking = E.isDown('block') && p.dodgeTimer <= 0 && !p.attackState && !p.charging && p.stamina > 5;
         if (p.blocking && !wasBlocking) p.parryWindow = 0.22;
 
-        // Dodge
-        if (E.wasPressed('dodge') && p.dodgeCooldown <= 0 && p.stamina >= 18) {
+        // Dodge / Air Dash / Shadow Dash / Storm Pendant / Ember Spurs
+        const canDash = (p.onGround || !p.airDashUsed) && p.dodgeCooldown <= 0 && p.stamina >= 18;
+        if (E.wasPressed('dodge') && canDash) {
             p.stamina -= 18;
             p.dodgeTimer = 0.22;
-            p.dodgeCooldown = 0.45;
-            p.invulnTimer = LD.Inventory.getEquipmentBonuses().uniqueEffects.has('shadow_evade') ? 0.38 : 0.28;
+            p.dodgeCooldown = eq.uniqueEffects.has('chrono_xp') ? 0.34 : 0.45;
+            if (!p.onGround) p.airDashUsed = true;
+            if (hasMovement('shadow_dash')) p.shadowPhaseTimer = Math.max(p.shadowPhaseTimer, 0.26);
+            p.invulnTimer = Math.max(p.invulnTimer, eq.uniqueEffects.has('shadow_evade') ? 0.38 : 0.28);
             p.attackState = null;
             p.charging = false;
-            p.vx = p.facing * 520;
+            p.vx = p.facing * 540;
+            p.vy = 0;
             LD.Audio.playSFX('dodge');
-            LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#9aa3bd', 6, 90);
+            LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, hasMovement('shadow_dash') ? '#a855f7' : '#9aa3bd', 8, 110);
+            if (eq.uniqueEffects.has('lightning_dash')) {
+                const tier = LD.Inventory.getArtifactTier('art_storm_pendant');
+                LD.Combat.areaAttack(p.x + p.w / 2 + p.facing * 32, p.y + p.h / 2, 110, Math.round(p.atk * (1.2 + tier * 0.25)), true);
+                LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#fde047', 12, 180);
+                LD.World.activateNearResonance(p.x + p.w / 2, p.y + p.h / 2, 140);
+            }
+            if (eq.uniqueEffects.has('dash_burn')) {
+                for (const en of (LD.Enemies.list || [])) {
+                    if (!en.dead && Math.hypot(en.x - p.x, en.y - p.y) < 110) en.burnTimer = 3.0;
+                }
+            }
         }
 
-        // Attacks
-        if (!p.attackState && !p.charging && p.dodgeTimer <= 0 && !p.blocking) {
-            if (E.wasPressed('light')) LD.Combat.startAttack(p.onGround ? 'light' : 'air');
-            else if (E.wasPressed('heavy')) LD.Combat.startCharge();
-            else if (E.wasPressed('special')) LD.Combat.startAttack('special');
+        // Crystal Dash [X]
+        if (hasMovement('crystal_dash') && E.isDown('crystalDash') && p.dodgeTimer <= 0 && p.crystalDashTimer <= 0) {
+            p.crystalDashCharging = true;
+            p.crystalDashCharge += dt;
+            p.vx *= 0.6;
+            p.vy = Math.min(p.vy, 30);
+            if (p.crystalDashCharge >= 0.42) {
+                p.crystalDashCharging = false;
+                p.crystalDashCharge = 0;
+                p.crystalDashTimer = 0.85;
+                p.crystalDashDir = p.facing;
+                LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#38bdf8', 18, 210);
+                LD.Audio.playSFX('dodge');
+            }
+        } else if (p.crystalDashCharging && !E.isDown('crystalDash')) {
+            p.crystalDashCharging = false;
+            p.crystalDashCharge = 0;
+        }
+        if (p.crystalDashTimer > 0) {
+            p.vx = p.crystalDashDir * 820;
+            p.vy = 0;
+            LD.World.breakWallsInRadius(p.x + p.w / 2 + p.crystalDashDir * 24, p.y + p.h / 2, 56, false);
+            if (E.wasPressed('jump') || E.wasPressed('light')) p.crystalDashTimer = 0;
+        }
+
+        // Directional & Aerial Attacks
+        if (!p.attackState && !p.charging && !p.blocking) {
+            if (E.wasPressed('light')) {
+                if (p.dodgeTimer > 0) LD.Combat.startAttack('dash_slash');
+                else if (E.isDown('up')) LD.Combat.startAttack('up_slash');
+                else if (!p.onGround && E.isDown('down')) LD.Combat.startAttack('pogo');
+                else LD.Combat.startAttack(p.onGround ? 'light' : 'air');
+            } else if (E.wasPressed('heavy') && p.dodgeTimer <= 0) {
+                if (!p.onGround && E.isDown('down')) {
+                    p.groundSlamming = true;
+                    p.vy = 780;
+                    LD.Combat.startAttack('air');
+                } else {
+                    LD.Combat.startCharge();
+                }
+            } else if (E.wasPressed('special') && p.dodgeTimer <= 0) {
+                LD.Combat.startAttack(p.onGround ? 'special' : 'air_spin');
+            }
         }
         LD.Combat.updateCharge(dt);
         if (p.attackState) {
             LD.Combat.updatePlayerAttack(dt);
         }
 
-        // Horizontal movement with smooth accel/decel & air control
-        if (p.dodgeTimer <= 0 && p.hurtTimer <= 0) {
+        // Horizontal movement with smooth accel/decel, air control & icy traction
+        if (p.dodgeTimer <= 0 && p.hurtTimer <= 0 && p.crystalDashTimer <= 0 && !p.crystalDashCharging) {
             const moveDir = (E.isDown('right') ? 1 : 0) - (E.isDown('left') ? 1 : 0);
             if (moveDir !== 0 && !p.attackState) p.facing = moveDir;
-            const targetVx = moveDir * (p.charging ? p.speed * 0.2 : p.blocking ? p.speed * 0.45 : (p.attackState ? p.speed * 0.35 : p.speed));
-            const accel = p.onGround ? 2100 : 1400;
+            const targetVx = moveDir * (p.charging ? p.speed * 0.2 : p.blocking ? p.speed * 0.45 : (p.attackState ? p.speed * 0.45 : p.speed));
+            const icy = p.onGround && p.onIcy && !eq.uniqueEffects.has('ice_grip');
+            const accel = icy ? 460 : (p.onGround ? 2200 : (eq.uniqueEffects.has('wall_climb') ? 1750 : 1480));
             if (p.vx < targetVx) p.vx = Math.min(targetVx, p.vx + accel * dt);
             else if (p.vx > targetVx) p.vx = Math.max(targetVx, p.vx - accel * dt);
         }
 
-        // Jump buffering & coyote time
-        if (E.wasPressed('jump')) p.jumpBufferTimer = 0.14;
-        if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0 && p.dodgeTimer <= 0) {
-            p.vy = -590;
-            p.onGround = false;
-            p.coyoteTimer = 0;
-            p.jumpBufferTimer = 0;
-            LD.Audio.playSFX('jump');
-        }
-        if (E.wasReleased('jump') && p.vy < -220) {
-            p.vy *= 0.52; // variable jump height
+        // Wall Slide & Wall Climb
+        if (!p.onGround && p.wallDir !== 0 && p.dodgeTimer <= 0 && p.crystalDashTimer <= 0) {
+            if (hasMovement('wall_climb') && E.isDown('up')) {
+                p.vy = -210;
+            } else if ((hasMovement('wall_jump') || hasMovement('wall_climb')) && p.vy > 110) {
+                p.vy = 110;
+            }
         }
 
-        // Gravity & Physics Collision
-        p.vy = Math.min(950, p.vy + 1480 * dt);
+        // Jump buffering, Coyote Time, Super Jump, Wall Jump & Double/Phoenix Air Jump
+        if (E.wasPressed('jump')) p.jumpBufferTimer = 0.14;
+        if (p.jumpBufferTimer > 0 && p.dodgeTimer <= 0) {
+            if (p.coyoteTimer > 0) {
+                const isSuper = hasMovement('super_jump') && E.isDown('up');
+                p.vy = p.gravityFlipTimer > 0 ? 590 : (isSuper ? -780 : -590);
+                p.onGround = false;
+                p.coyoteTimer = 0;
+                p.jumpBufferTimer = 0;
+                if (isSuper) LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#fde047', 12, 160);
+                LD.Audio.playSFX('jump');
+            } else if (p.wallDir !== 0 && (hasMovement('wall_jump') || hasMovement('wall_climb'))) {
+                p.vy = -570;
+                p.vx = -p.wallDir * 330;
+                p.facing = -p.wallDir;
+                p.jumpBufferTimer = 0;
+                p.airDashUsed = false;
+                LD.Engine.spawnBurst(p.x + (p.wallDir > 0 ? p.w : 0), p.y + p.h / 2, '#9aa3bd', 6, 90);
+                LD.Audio.playSFX('jump');
+            } else if (p.airJumpsLeft > 0) {
+                p.airJumpsLeft--;
+                p.vy = p.gravityFlipTimer > 0 ? 540 : -555;
+                p.jumpBufferTimer = 0;
+                if (eq.uniqueEffects.has('phoenix_jump')) {
+                    LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#fb923c', 14, 150);
+                } else {
+                    LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#fff', 8, 100);
+                }
+                LD.Audio.playSFX('jump');
+            }
+        }
+        if (E.wasReleased('jump') && p.vy < -220 && p.gravityFlipTimer <= 0) {
+            p.vy *= 0.52;
+        }
+
+        // Hover Glide, Fast Fall & Gravity Flip
+        if (p.crystalDashTimer <= 0) {
+            if (p.gravityFlipTimer > 0) {
+                p.vy = Math.max(-780, p.vy - 1350 * dt);
+            } else {
+                const fastFall = !p.onGround && E.isDown('down') ? 850 : 0;
+                p.vy = Math.min(p.groundSlamming ? 980 : 950, p.vy + (1480 + fastFall) * dt);
+                if (!p.onGround && p.vy > 110 && E.isDown('jump') && eq.uniqueEffects.has('hover_glide')) {
+                    p.vy = 110;
+                }
+            }
+        }
         moveAndCollide(dt);
     }
 
     function moveAndCollide(dt) {
         const reg = LD.World.region;
         if (!reg) return;
+        const eq = LD.Inventory.getEquipmentBonuses();
 
         // Horizontal
         p.x += p.vx * dt;
-        for (const wall of reg.walls || []) {
+        p.wallDir = 0;
+        const allWalls = [...(reg.walls || []), ...(LD.World.getActiveBreakableWalls ? LD.World.getActiveBreakableWalls() : [])];
+        for (const wall of allWalls) {
             if (LD.Engine.rectOverlap(p.x, p.y, p.w, p.h, wall.x, wall.y, wall.w, wall.h)) {
-                if (p.vx > 0) p.x = wall.x - p.w;
-                else if (p.vx < 0) p.x = wall.x + wall.w;
+                if (p.vx > 0) { p.x = wall.x - p.w; p.wallDir = 1; }
+                else if (p.vx < 0) { p.x = wall.x + wall.w; p.wallDir = -1; }
                 p.vx = 0;
+                p.crystalDashTimer = 0;
             }
         }
         // Arena lock during boss fight
-        if (LD.Bosses.active && !LD.Bosses.active.dead && reg.bossTrigger) {
-            p.x = Math.max(reg.bossTrigger.arenaMinX, Math.min(reg.bossTrigger.arenaMaxX - p.w, p.x));
+        if (LD.Bosses.active && !LD.Bosses.active.dead && LD.Bosses.active.arena) {
+            const ar = LD.Bosses.active.arena;
+            p.x = Math.max(ar.minX, Math.min(ar.maxX - p.w, p.x));
         }
 
-        // Vertical
+        // Vertical (static, moving, crumbling, temporary crystal & revealed invisible platforms)
         const prevBottom = p.y + p.h;
+        const prevTop = p.y;
         p.y += p.vy * dt;
         const wasOnGround = p.onGround;
         p.onGround = false;
+        p.onIcy = false;
 
-        for (const pl of reg.platforms || []) {
+        const allPlats = LD.World.getAllSolidPlatforms ? LD.World.getAllSolidPlatforms() : (reg.platforms || []);
+        for (const pl of allPlats) {
             const horiz = p.x + p.w > pl.x && p.x < pl.x + pl.w;
             if (!horiz) continue;
             if (pl.oneWay) {
-                if (p.vy >= 0 && prevBottom <= pl.y + 8 && p.y + p.h >= pl.y) {
+                if (p.vy >= 0 && prevBottom <= pl.y + 10 && p.y + p.h >= pl.y) {
                     p.y = pl.y - p.h;
                     p.vy = 0;
                     p.onGround = true;
+                    p.onIcy = !!pl.icy;
+                    if (pl._crumbleRef) LD.World.triggerCrumble(pl._crumbleRef);
+                    if (pl._dx) p.x += pl._dx;
                 }
             } else {
                 if (LD.Engine.rectOverlap(p.x, p.y, p.w, p.h, pl.x, pl.y, pl.w, pl.h)) {
@@ -448,18 +616,48 @@ LD.Player = (() => {
                         p.y = pl.y - p.h;
                         p.vy = 0;
                         p.onGround = true;
-                    } else {
+                        p.onIcy = !!pl.icy;
+                        if (pl._dx) p.x += pl._dx;
+                    } else if (prevTop >= pl.y + pl.h - 12) {
                         p.y = pl.y + pl.h;
                         p.vy = 0;
+                        if (p.gravityFlipTimer > 0) p.onGround = true;
                     }
                 }
+            }
+        }
+        p.y = Math.max(0, Math.min((reg.height || 760) - p.h, p.y));
+
+        // Bounce Pads
+        for (const bp of (reg.bouncePads || [])) {
+            if (LD.Engine.rectOverlap(p.x, p.y, p.w, p.h, bp.x, bp.y, bp.w, bp.h)) {
+                p.vy = -(bp.power || 780);
+                p.onGround = false;
+                p.airDashUsed = false;
+                p.airJumpsLeft = (hasMovement('double_jump') ? 1 : 0) + (eq.uniqueEffects.has('phoenix_jump') ? 1 : 0);
+                LD.Engine.spawnBurst(bp.x + bp.w / 2, bp.y, '#4ade80', 10, 140);
+                LD.Audio.playSFX('jump');
             }
         }
 
         if (p.onGround) {
             p.coyoteTimer = 0.12;
-            if (!wasOnGround && p.vy === 0) {
-                LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#9aa3bd', 4, 60);
+            p.airDashUsed = false;
+            p.airJumpsLeft = (hasMovement('double_jump') ? 1 : 0) + (eq.uniqueEffects.has('phoenix_jump') ? 1 : 0);
+            if (!wasOnGround) {
+                if (p.groundSlamming) {
+                    p.groundSlamming = false;
+                    LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h, 130, Math.round(p.atk * 1.9), true);
+                    LD.Engine.addShake(7, 0.2);
+                    LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#f59e0b', 18, 220);
+                    LD.Audio.playSFX('heavy');
+                } else if (eq.uniqueEffects.has('phoenix_jump')) {
+                    const tier = LD.Inventory.getArtifactTier('art_phoenix_heart');
+                    LD.Combat.areaAttack(p.x + p.w / 2, p.y + p.h, 75 + tier * 20, Math.round(p.atk * (0.7 + tier * 0.25)), false);
+                    LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#fb923c', 10, 130);
+                } else {
+                    LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h, '#9aa3bd', 4, 60);
+                }
             }
         }
     }
@@ -548,6 +746,9 @@ LD.Player = (() => {
         gainXP,
         upgradeSkill,
         unlockAbility,
+        hasMovement,
+        unlockMovement,
+        pogoBounce,
         selectAbility,
         heal,
         gainSolar,

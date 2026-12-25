@@ -22,12 +22,17 @@ LD.Engine = (() => {
     const defaultBindings = {
         left: 'KeyA',
         right: 'KeyD',
+        up: 'KeyW',
+        down: 'KeyS',
         jump: 'Space',
         dodge: 'ShiftLeft',
+        crystalDash: 'KeyX',
         light: 'KeyJ',
         heavy: 'KeyK',
         special: 'KeyL',
         resonator: 'KeyQ',
+        artifact: 'KeyG',
+        cycleArtifact: 'KeyU',
         interact: 'KeyE',
         talk: 'KeyT',
         block: 'KeyF',
@@ -133,19 +138,23 @@ LD.Engine = (() => {
         if (action === 'dodge') return !!(state.keys[code] || state.keys['ShiftRight']);
         if (action === 'left') return !!(state.keys[code] || state.keys['ArrowLeft']);
         if (action === 'right') return !!(state.keys[code] || state.keys['ArrowRight']);
+        if (action === 'up') return !!(state.keys[code] || state.keys['ArrowUp']);
+        if (action === 'down') return !!(state.keys[code] || state.keys['ArrowDown']);
         return !!state.keys[code];
     }
 
     function wasPressed(action) {
         const code = bindings[action];
         if (action === 'dodge') return !!(state.justPressed[code] || state.justPressed['ShiftRight']);
-        if (action === 'jump') return !!(state.justPressed[code] || state.justPressed['KeyW'] || state.justPressed['ArrowUp']);
+        if (action === 'jump') return !!(state.justPressed[code] || state.justPressed['ArrowUp']);
+        if (action === 'up') return !!(state.justPressed[code] || state.justPressed['ArrowUp']);
+        if (action === 'down') return !!(state.justPressed[code] || state.justPressed['ArrowDown']);
         return !!state.justPressed[code];
     }
 
     function wasReleased(action) {
         const code = bindings[action];
-        if (action === 'jump') return !!(state.justReleased[code] || state.justReleased['KeyW'] || state.justReleased['ArrowUp']);
+        if (action === 'jump') return !!(state.justReleased[code] || state.justReleased['ArrowUp']);
         return !!state.justReleased[code];
     }
 
@@ -198,14 +207,16 @@ LD.Engine = (() => {
         }
 
         const region = LD.World.region;
+        const slowFactor = (LD.World.state.timeSlowTimer || 0) > 0 ? 0.35 : 1;
         for (let i = state.projectiles.length - 1; i >= 0; i--) {
             const pr = state.projectiles[i];
-            pr.life -= dt;
-            pr.x += pr.vx * dt;
-            pr.y += pr.vy * dt;
-            if (pr.gravity) pr.vy += pr.gravity * dt;
+            const pdt = pr.team === 'player' ? dt : dt * slowFactor;
+            pr.life -= pdt;
+            pr.x += pr.vx * pdt;
+            pr.y += pr.vy * pdt;
+            if (pr.gravity) pr.vy += pr.gravity * pdt;
 
-            if (pr.life <= 0 || pr.x < 0 || (region && pr.x > region.width) || (region && pr.y > region.groundY)) {
+            if (pr.life <= 0 || pr.x < 0 || (region && pr.x > region.width) || (region && pr.y > (region.height || region.groundY + 120))) {
                 state.projectiles.splice(i, 1);
                 continue;
             }
@@ -242,6 +253,7 @@ LD.Engine = (() => {
                 if (hit) state.projectiles.splice(i, 1);
             } else {
                 const p = LD.Player;
+                if (p.shadowPhaseTimer > 0) continue;
                 if (p.absorbTimer > 0 && rectOverlap(pr.x - pr.r - 18, pr.y - pr.r - 18, pr.r * 2 + 36, pr.r * 2 + 36, p.x, p.y, p.w, p.h)) {
                     p.gainSolar(18);
                     p.heal(8);
@@ -251,6 +263,17 @@ LD.Engine = (() => {
                     continue;
                 }
                 if (!p.dead && rectOverlap(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, p.x, p.y, p.w, p.h)) {
+                    const eqFx = LD.Inventory.getEquipmentBonuses().uniqueEffects;
+                    if (p.blocking && p.parryWindow > 0 && (eqFx.has('block_reflect') || eqFx.has('crystal_platform'))) {
+                        pr.team = 'player';
+                        pr.vx = -pr.vx * 1.4;
+                        pr.vy = -pr.vy;
+                        pr.dmg = Math.round(pr.dmg * 1.5);
+                        pr.color = '#7dd3fc';
+                        LD.Audio.playSFX('parry');
+                        spawnText(p.x + 16, p.y - 12, 'REFLECT!', '#7dd3fc', 15);
+                        continue;
+                    }
                     p.takeDamage(pr.dmg, pr.vx >= 0 ? 1 : -1);
                     state.projectiles.splice(i, 1);
                 }
@@ -299,10 +322,12 @@ LD.Engine = (() => {
                 state.hitstop -= dt;
             } else {
                 LD.Player.update(dt);
+                if (LD.Artifacts) LD.Artifacts.update(dt);
                 if (state.mode === 'playing') {
-                    LD.Enemies.update(dt);
-                    LD.Bosses.update(dt);
-                    LD.World.update(dt);
+                    const worldDt = (LD.World.state.timeSlowTimer || 0) > 0 ? dt * 0.35 : dt;
+                    LD.Enemies.update(worldDt);
+                    LD.Bosses.update(worldDt);
+                    LD.World.update(dt, worldDt);
                     updateParticlesAndProjectiles(dt);
                     updateCamera(dt);
                     LD.UI.updateHUD();

@@ -31,11 +31,10 @@ LD.Combat = (() => {
         p.attackState = mode;
         p.charging = false;
         p.attackHitDone = false;
-        p.attackDuration = mode === 'charged' ? cat.heavyTime * 1.1 : mode === 'heavy' ? cat.heavyTime : (mode === 'special' ? cat.heavyTime * 0.85 : cat.speed);
+        p.attackDuration = mode === 'charged' ? cat.heavyTime * 1.1 : mode === 'heavy' ? cat.heavyTime : (['special', 'air_spin'].includes(mode) ? cat.heavyTime * 0.85 : cat.speed);
         p.attackTimer = p.attackDuration;
-        p.attackKind = mode === 'riposte' ? 'parry' : ['heavy', 'charged'].includes(mode) ? 'heavy' : mode === 'air' ? 'air'
-            : p.resonantTimer > 0 ? 'resonant' : ['bow', 'spear'].includes(getWeaponItem().weaponCat) ? 'pierce' : getWeaponItem().weaponCat === 'staff' ? 'solar' : 'physical';
-        p.comboName = mode === 'riposte' ? 'PARRY RIPOSTE' : mode === 'charged' ? 'CHARGED STRIKE' : '';
+        p.attackKind = mode === 'riposte' ? 'parry' : ['heavy', 'charged'].includes(mode) ? 'heavy' : (['air', 'pogo', 'air_spin'].includes(mode) ? 'air' : p.resonantTimer > 0 ? 'resonant' : ['bow', 'spear'].includes(getWeaponItem().weaponCat) ? 'pierce' : getWeaponItem().weaponCat === 'staff' ? 'solar' : 'physical');
+        p.comboName = mode === 'riposte' ? 'PARRY RIPOSTE' : mode === 'charged' ? 'CHARGED STRIKE' : mode === 'pogo' ? 'POGO STRIKE' : mode === 'air_spin' ? 'SOLAR CYCLONE' : mode === 'dash_slash' ? 'DASH SLASH' : mode === 'up_slash' ? 'UPWARD SLASH' : '';
         if (p.attackKind === 'resonant') { p.resonantTimer = 0; p.comboName = 'RESONANT EDGE'; }
         if (p.animTime - (p.lastChainTime || 0) > 2) p.attackChain = [];
         p.attackChain = [...(p.attackChain || []), mode].slice(-3);p.lastChainTime = p.animTime;
@@ -86,8 +85,10 @@ LD.Combat = (() => {
 
     function rollDamage(mult = 1) {
         const p = LD.Player;
+        const eq = LD.Inventory.getEquipmentBonuses();
+        let lowHpMult = (eq.uniqueEffects.has('blood_counter') && p.hp <= p.maxHp * 0.5) ? 1.35 : 1.0;
         const isCrit = Math.random() * 100 < p.crit;
-        const raw = p.atk * mult * (isCrit ? 1.75 : 1.0);
+        const raw = p.atk * mult * lowHpMult * (isCrit ? (eq.uniqueEffects.has('abyss_light') ? 1.95 : 1.75) : 1.0);
         return { dmg: Math.max(1, Math.round(raw)), isCrit };
     }
 
@@ -99,17 +100,33 @@ LD.Combat = (() => {
         const eq = LD.Inventory.getEquipmentBonuses();
 
         let mult = 1.0;
-        if (mode === 'light') mult = p.comboStep === 3 ? 1.35 : (p.comboStep === 2 ? 1.15 : 1.0);
-        else if (mode === 'heavy') mult = 1.75;
-        else if (mode === 'air') mult = 1.25;
-        else if (mode === 'special') mult = 2.05;
-        else if (mode === 'charged') mult = 3;
+        if (mode === 'light' || mode === 'up_slash') mult = p.comboStep === 3 ? 1.35 : (p.comboStep === 2 ? 1.15 : 1.0);
+        else if (mode === 'heavy') mult = 1.75 * (eq.uniqueEffects.has('charged_poise') ? 1.25 : 1);
+        else if (mode === 'air' || mode === 'pogo') mult = 1.25;
+        else if (mode === 'dash_slash') mult = 1.4;
+        else if (mode === 'special' || mode === 'air_spin') mult = 2.05;
+        else if (mode === 'charged') mult = 3.0 * (eq.uniqueEffects.has('charged_poise') ? 1.25 : 1);
         else if (mode === 'riposte') mult = 2.6;
         if (p.attackKind === 'resonant') mult *= 1.35;
         if (p.comboName === 'DAWN CLEAVE') mult *= 1.4;
 
+        // Spinning Aerial Attack
+        if (mode === 'air_spin') {
+            areaAttack(p.x + p.w / 2, p.y + p.h / 2, 115, Math.round(p.atk * mult), true);
+            LD.Engine.spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#f5b942', 16, 180);
+            return;
+        }
+
+        // Royal Signet combo wave
+        if (eq.uniqueEffects.has('royal_aura') && (p.comboStep === 3 || p.comboName === 'DAWN CLEAVE')) {
+            LD.Engine.spawnProjectile({
+                team: 'player', x: p.x + p.w / 2, y: p.y + p.h * 0.4,
+                vx: p.facing * 560, vy: 0, r: 8, dmg: Math.round(p.atk * 1.15), color: '#facc15', life: 0.7, pierce: true
+            });
+        }
+
         // Ranged weapons (Bow / Magical Staff)
-        if (cat.style === 'projectile' || cat.style === 'orb') {
+        if ((cat.style === 'projectile' || cat.style === 'orb') && mode !== 'pogo') {
             const count = mode === 'special' ? 3 : 1;
             for (let i = 0; i < count; i++) {
                 const { dmg, isCrit } = rollDamage(mult * (mode === 'special' ? 0.65 : 1));
@@ -132,12 +149,27 @@ LD.Combat = (() => {
             return;
         }
 
-        // Melee hitbox
-        const range = mode === 'special' ? cat.range * 1.3 : cat.range;
-        const hx = p.facing > 0 ? p.x + p.w * 0.4 : p.x + p.w * 0.6 - range;
-        const hy = p.y - 8;
-        const hw = range;
-        const hh = p.h + 16;
+        // Melee hitbox (supports Forward, Upward, Downward Pogo, Dash Slash)
+        const range = mode === 'special' ? cat.range * 1.3 : (mode === 'dash_slash' ? cat.range * 1.25 : cat.range);
+        let hx = p.facing > 0 ? p.x + p.w * 0.4 : p.x + p.w * 0.6 - range;
+        let hy = p.y - 8;
+        let hw = range;
+        let hh = p.h + 16;
+        if (mode === 'up_slash') {
+            hx = p.x - 18;
+            hy = p.y - range * 0.75;
+            hw = p.w + 36;
+            hh = range * 0.85;
+        } else if (mode === 'pogo') {
+            hx = p.x - 16;
+            hy = p.y + p.h * 0.45;
+            hw = p.w + 32;
+            hh = Math.max(54, range * 0.8);
+        }
+
+        if (LD.World.breakWallsInRadius && ['heavy', 'charged', 'special'].includes(mode)) {
+            LD.World.breakWallsInRadius(hx + hw / 2, hy + hh / 2, 70, false);
+        }
 
         let landed = false;
         for (const en of LD.Enemies.list) {
@@ -155,6 +187,19 @@ LD.Combat = (() => {
                 LD.Bosses.damage(dmg, isCrit);
                 landed = true;
             }
+        }
+        // Pogo bounce off spike hazards (Hollow Knight pogo!)
+        if (mode === 'pogo' && !landed) {
+            for (const hz of (LD.World.region?.hazards || [])) {
+                if ((hz.type === 'spikes' || hz.type === 'thorns') && LD.Engine.rectOverlap(hx, hy, hw, hh, hz.x, hz.y, hz.w, hz.h)) {
+                    p.pogoBounce();
+                    LD.Engine.spawnBurst(hx + hw / 2, hz.y, '#7dd3fc', 8, 120);
+                    landed = true;
+                    break;
+                }
+            }
+        } else if (mode === 'pogo' && landed) {
+            p.pogoBounce();
         }
 
         if (landed) {

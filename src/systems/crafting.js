@@ -39,7 +39,7 @@ LD.Crafting = (() => {
 
         const commonPool = ['healing_potion', 'solar_vial', 'slime_gel', 'drone_capacitor', 'ancient_gear', 'dune_bow'];
         const rarePool = ['greater_potion', 'prism_crystal', 'star_dust', 'night_fang', 'sun_lance', 'crystal_staff', 'spark_gauntlets', 'crimson_loop'];
-        const epicArtifactPool = ['art_aether_compass', 'art_echo_stone', 'art_chrono_prism', 'art_pacifist_halo', 'solar_cuirass', 'windstep_greaves', 'prism_halberd'];
+        const epicArtifactPool = ['art_aether_compass', 'art_echo_stone', 'art_chrono_prism', 'art_pacifist_halo', 'art_lodestone', 'art_bouncer_core', 'art_astral_eye', 'art_mirror_shard', 'solar_cuirass', 'windstep_greaves', 'prism_halberd'];
 
         const roll = Math.random() + (hasCompass ? 0.18 : 0);
         let reward1 = commonPool[Math.floor(Math.random() * commonPool.length)];

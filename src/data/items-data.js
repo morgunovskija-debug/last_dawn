@@ -216,6 +216,10 @@ LD.ITEMS = {
         id: 'solar_vial', name: 'Condensed Sun-Vial', type: 'consumable', rarity: 'uncommon',
         stackable: true, effect: { solar: 50 }, desc: 'Restores 50 Solar Energy.'
     },
+    thorn_greaves: {
+        id: 'thorn_greaves', name: 'Briarwalker Greaves', type: 'boots', rarity: 'rare',
+        stats: { def: 6, spd: 26, crit: 4 }, desc: 'Woven sanctuary boots from the Overgrown Wilds.'
+    },
 
     // === CRAFTING MATERIALS ===
     slime_gel: {
@@ -291,5 +295,9 @@ LD.RECIPES = [
     { id: 'rec_art_chrono',  output: 'art_chrono_prism',qty: 1, shards: 70, mats: { prism_crystal: 2, drone_capacitor: 1 } },
     { id: 'rec_art_halo',    output: 'art_pacifist_halo',qty: 1, shards: 65, mats: { star_dust: 2, slime_gel: 1 } },
     { id: 'rec_art_void',    output: 'art_void_anchor', qty: 1, shards: 95, mats: { shadow_core: 1, asterion_stone: 1 } },
-    { id: 'rec_art_heart',   output: 'art_solar_heart', qty: 1, shards: 130, mats: { phoenix_ash: 1, prism_crystal: 2, star_dust: 2 } }
+    { id: 'rec_art_heart',   output: 'art_solar_heart', qty: 1, shards: 130, mats: { phoenix_ash: 1, prism_crystal: 2, star_dust: 2 } },
+    { id: 'rec_art_lode',    output: 'art_lodestone',   qty: 1, shards: 40, mats: { ancient_gear: 2 } },
+    { id: 'rec_art_ember',   output: 'art_ember_boots', qty: 1, shards: 75, mats: { phoenix_ash: 1, ancient_gear: 1 } },
+    { id: 'rec_art_mirror',  output: 'art_mirror_shard',qty: 1, shards: 80, mats: { prism_crystal: 2, star_dust: 1 } },
+    { id: 'rec_art_lantern', output: 'art_starlight_lantern', qty: 1, shards: 95, mats: { star_dust: 2, shadow_core: 1 } }
 ];

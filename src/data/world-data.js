@@ -19,7 +19,7 @@ LD.REGIONS = {
         width: 1950,
         height: 660,
         groundY: 500,
-        palette: { skyTop: '#0d1526', skyBot: '#1b2b47', sun: '#ff9642', ground: '#1f263b', trim: '#38bdf8', accent: '#facc15' },
+        palette: { skyTop: '#100f2a', skyBot: '#211b45', sun: '#8776e3', ground: '#19182f', trim: '#6861b8', accent: '#9b8cff' },
         music: 'solar_lab',
         isSafe: true,
         spawn: { x: 110, y: 420 },
@@ -133,6 +133,9 @@ LD.REGIONS = {
             { id: 'portal_aeth_hq', type: 'portal', x: 2100, y: 450, targetRegion: 'hq', targetX: 140, label: 'Portal: Solar Research Station (HQ)' },
             { id: 'portal_aeth_r1', type: 'portal', x: 2480, y: 450, targetRegion: 'forgotten_lands', targetX: 110, requiresFlag: 'aeth_gate_open', label: 'Enter Forgotten Lands (Solve Rune Scale Puzzle first)' }
         ],
+        bouncePads: [
+            { x: 1480, y: 504, w: 54, h: 16, power: 780, label: 'Mossy Spring Blossom' }
+        ],
         npcs: [],
         chests: [
             { id: 'chest_aeth_1', x: 890, y: 326, items: ['supply_crate', 'slime_gel', 'prism_crystal'], shards: 35 },
@@ -141,6 +144,9 @@ LD.REGIONS = {
         enemies: [
             { type: 'pip_slime',  x: 560, y: 470, uniqueId: 'pip' },
             { type: 'stray_drone', x: 760, y: 455, uniqueId: 'bzz7' }
+        ],
+        miniBosses: [
+            { bossId: 'moss_alpha', triggerX: 1740, arenaMinX: 1520, arenaMaxX: 2040, spawnX: 1920, spawnY: 425 }
         ]
     },
 
@@ -243,8 +249,17 @@ LD.REGIONS = {
         interactables: [
             { id: 'portal_hq_1', type: 'portal', x: 50,   y: 450, targetRegion: 'hq', targetX: 1460, label: 'Return to HQ' },
             { id: 'shrine_r1',   type: 'shrine', x: 1020, y: 466, label: 'Solar Waystone (Heal & Autosave)' },
+            { id: 'fl_djump_shrine', type: 'ability_shrine', x: 1850, y: 294, ability: 'double_jump', label: 'Winged Crest: Learn Double Jump (Mid-Air Space)' },
             { id: 'lore_r1_1',   type: 'lore',   x: 2090, y: 234, docId: 'doc_sun_birth', label: 'Ancient Tablet (Log 01)' },
+            { id: 'portal_r1_caverns', type: 'portal', x: 1680, y: 450, targetRegion: 'crystal_caverns', targetX: 200, requiresAbility: 'double_jump', label: 'Subterranean Seam: Crystal Caverns (Req: Double Jump)' },
+            { id: 'portal_r1_wilds',   type: 'portal', x: 2320, y: 450, targetRegion: 'overgrown_wilds', targetX: 110, label: 'Forest Trail: The Overgrown Wilds' },
             { id: 'portal_r2',   type: 'portal', x: 3320, y: 450, targetRegion: 'ashen_desert', targetX: 110, requiresBoss: 'argos', label: 'Travel: Ashen Desert' }
+        ],
+        bouncePads: [
+            { x: 1460, y: 504, w: 54, h: 16, power: 780, label: 'Ruined Spring Tile' }
+        ],
+        breakableWalls: [
+            { id: 'fl_secret_wall', x: 1990, y: 170, w: 28, h: 110, label: 'Cracked Asterion Mason Wall' }
         ],
         npcs: [
             { id: 'elder_rowan', x: 250, y: 456, name: 'Elder Rowan', sprite: 'npc_elder', dlg: 'rowan_intro' }
@@ -255,7 +270,9 @@ LD.REGIONS = {
         ],
         enemies: [
             { type: 'corrupted_wolf',   x: 680,  y: 480 },
+            { type: 'ruin_crawler',     x: 960,  y: 480 },
             { type: 'ancient_sentinel', x: 1220, y: 460 },
+            { type: 'stone_archer',     x: 1580, y: 460 },
             { type: 'corrupted_wolf',   x: 1620, y: 480 },
             { type: 'elite_warden',     x: 2240, y: 455 }
         ],
@@ -320,6 +337,8 @@ LD.REGIONS = {
         interactables: [
             { id: 'portal_r2_back', type: 'portal', x: 50,   y: 450, targetRegion: 'forgotten_lands', targetX: 3200, label: 'Back: Forgotten Lands' },
             { id: 'shrine_r2',      type: 'shrine', x: 1120, y: 466, label: 'Temple Waystone (Heal & Save)' },
+            { id: 'ashen_warlord_altar', type: 'boss_altar', bossId: 'ash_warlord', x: 1450, y: 460, label: 'Ashen War Banner (Challenge Vaelkor — Ash Warlord)' },
+            { id: 'portal_r2_clockwork', type: 'portal', x: 1850, y: 450, targetRegion: 'clockwork_depths', targetX: 110, label: 'Descend Hatch: Clockwork Depths' },
             { id: 'portal_r3',      type: 'portal', x: 3220, y: 450, targetRegion: 'underground_kingdom', targetX: 110, requiresBoss: 'solara', label: 'Descend: Underground Kingdom' },
             { id: 'portal_r4_shortcut', type: 'portal', x: 2150, y: 450, targetRegion: 'city_last_light', targetX: 110, requiresFlag: 'solara_ally', label: 'Phoenix Sky-Path: City of Last Light' }
         ],
@@ -331,10 +350,16 @@ LD.REGIONS = {
             { id: 'chest_r2_2', x: 1980, y: 296, items: ['sun_lance', 'spark_gauntlets', 'relic_box'], shards: 80 }
         ],
         enemies: [
-            { type: 'solar_wisp',  x: 500,  y: 400 },
-            { type: 'ash_raider',  x: 920,  y: 460 },
-            { type: 'solar_wisp',  x: 1280, y: 280 },
-            { type: 'solar_titan', x: 2140, y: 440 }
+            { type: 'solar_wisp',     x: 500,  y: 400 },
+            { type: 'cinder_hound',   x: 740,  y: 480 },
+            { type: 'ash_raider',     x: 920,  y: 460 },
+            { type: 'pyre_zealot',    x: 1180, y: 460 },
+            { type: 'flare_kamikaze', x: 1580, y: 380 },
+            { type: 'slag_brute',     x: 2020, y: 455 },
+            { type: 'solar_titan',    x: 2140, y: 440 }
+        ],
+        miniBosses: [
+            { bossId: 'cinder_hound_lord', triggerX: 1980, arenaMinX: 1780, arenaMaxX: 2350, spawnX: 2180, spawnY: 460 }
         ],
         bossTrigger: { bossId: 'solara', triggerX: 2480, arenaMinX: 2420, arenaMaxX: 3180, spawnX: 2960, spawnY: 320 }
     },
@@ -395,8 +420,10 @@ LD.REGIONS = {
         ],
         interactables: [
             { id: 'portal_r3_back', type: 'portal', x: 50,   y: 450, targetRegion: 'ashen_desert', targetX: 3100, label: 'Ascend: Ashen Desert' },
+            { id: 'portal_r3_caverns', type: 'portal', x: 160, y: 450, targetRegion: 'crystal_caverns', targetX: 3320, label: 'Passage: Crystal Caverns' },
             { id: 'shrine_r3',      type: 'shrine', x: 1040, y: 466, label: 'Crystal Waystone (Heal & Save)' },
             { id: 'lore_r3_1',      type: 'lore',   x: 1750, y: 224, docId: 'doc_prisoner', label: 'Obsidian Terminal (Log 07)' },
+            { id: 'portal_r3_abyss',type: 'portal', x: 3040, y: 450, targetRegion: 'the_abyss', targetX: 110, requiresBoss: 'nyx', label: 'Void Descent: The Abyss' },
             { id: 'portal_r4',      type: 'portal', x: 3220, y: 450, targetRegion: 'city_last_light', targetX: 110, requiresBoss: 'nyx', label: 'Emerge: City of the Last Light' }
         ],
         npcs: [],
@@ -454,10 +481,13 @@ LD.REGIONS = {
         ],
         interactables: [
             { id: 'portal_r4_back', type: 'portal', x: 50,   y: 450, targetRegion: 'underground_kingdom', targetX: 3100, label: 'Back: Underground Kingdom' },
+            { id: 'portal_r4_clock',type: 'portal', x: 220,  y: 450, targetRegion: 'clockwork_depths', targetX: 3420, label: 'Lift: Clockwork Depths' },
             { id: 'portal_r4_hq',   type: 'portal', x: 340,  y: 450, targetRegion: 'hq', targetX: 1460, label: 'Fast Transit: HQ' },
+            { id: 'portal_r4_gard', type: 'portal', x: 460,  y: 450, targetRegion: 'royal_gardens', targetX: 3120, label: 'Bridge: The Royal Gardens' },
             { id: 'shrine_r4',      type: 'shrine', x: 640,  y: 466, label: 'Citadel Beacon (Heal & Save)' },
             { id: 'city_bench',     type: 'crafting_bench', x: 480, y: 368, label: 'Citadel Forge Bench' },
-            { id: 'portal_r5',      type: 'portal', x: 2700, y: 450, targetRegion: 'heart_of_sun', targetX: 110, label: 'Ascend: Heart of the Sun' }
+            { id: 'portal_r4_obs',  type: 'portal', x: 1780, y: 450, targetRegion: 'solar_observatory', targetX: 280, label: 'Skybridge: The Solar Observatory' },
+            { id: 'portal_r5',      type: 'portal', x: 2700, y: 450, targetRegion: 'heart_of_sun', targetX: 110, requiresBoss: 'hollow_executioner', label: 'Ascend: Heart of the Sun' }
         ],
         npcs: [
             { id: 'commander_mira', x: 520, y: 456, name: 'Commander Mira', sprite: 'npc_commander', dlg: 'mira_city' }
@@ -467,11 +497,17 @@ LD.REGIONS = {
             { id: 'chest_r4_2', x: 1690, y: 306, items: ['dawn_core_amulet', 'relic_box'], shards: 150, isSecret: true }
         ],
         enemies: [
-            { type: 'ash_raider',     x: 980,  y: 460 },
-            { type: 'elite_warden',   x: 1700, y: 455 },
-            { type: 'solar_titan',    x: 2150, y: 440 },
-            { type: 'void_harbinger', x: 2420, y: 440 }
-        ]
+            { type: 'ash_raider',       x: 980,  y: 460 },
+            { type: 'skyline_assassin', x: 1220, y: 460 },
+            { type: 'city_artillery',   x: 1460, y: 455 },
+            { type: 'elite_warden',     x: 1700, y: 455 },
+            { type: 'solar_titan',      x: 2150, y: 440 },
+            { type: 'void_harbinger',   x: 2420, y: 440 }
+        ],
+        miniBosses: [
+            { bossId: 'rooftop_duelist', triggerX: 1580, arenaMinX: 1360, arenaMaxX: 2040, spawnX: 1860, spawnY: 440 }
+        ],
+        bossTrigger: { bossId: 'hollow_executioner', triggerX: 2160, arenaMinX: 2080, arenaMaxX: 2720, spawnX: 2540, spawnY: 420 }
     },
 
     heart_of_sun: {
@@ -514,7 +550,10 @@ LD.REGIONS = {
         ],
         interactables: [
             { id: 'portal_r5_back', type: 'portal', x: 50, y: 450, targetRegion: 'city_last_light', targetX: 2560, label: 'Back: City of the Last Light' },
-            { id: 'shrine_r5',      type: 'shrine', x: 260, y: 466, label: 'Core Anchor (Heal & Save)' },
+            { id: 'portal_r5_obs',  type: 'portal', x: 140, y: 450, targetRegion: 'solar_observatory', targetX: 3200, label: 'Beam Lift: Solar Observatory' },
+            { id: 'portal_r5_abyss',type: 'portal', x: 220, y: 450, targetRegion: 'the_abyss', targetX: 3320, label: 'Void Rift: The Abyss' },
+            { id: 'shrine_r5',      type: 'shrine', x: 320, y: 466, label: 'Core Anchor (Heal & Save)' },
+            { id: 'first_light_altar', type: 'boss_altar', bossId: 'first_light', x: 1980, y: 450, requiresBoss: 'solaris_vessel', label: 'Apex Sanctuary Altar (Challenge The First Light)' },
             { id: 'final_console',  type: 'final_console', x: 2150, y: 450, requiresBoss: 'solaris_vessel', label: 'Containment Core Console (Final Fate)' }
         ],
         npcs: [],
@@ -522,8 +561,9 @@ LD.REGIONS = {
             { id: 'chest_r5_1', x: 780, y: 316, items: ['greater_potion', 'solar_vial', 'relic_box'], shards: 150 }
         ],
         enemies: [
-            { type: 'solar_titan',    x: 680,  y: 440 },
-            { type: 'void_harbinger', x: 1020, y: 440 }
+            { type: 'solar_titan',       x: 680,  y: 440 },
+            { type: 'sanctuary_paragon', x: 880,  y: 440 },
+            { type: 'void_harbinger',    x: 1020, y: 440 }
         ],
         bossTrigger: { bossId: 'solaris_vessel', triggerX: 1280, arenaMinX: 1150, arenaMaxX: 2020, spawnX: 1780, spawnY: 380 }
     }

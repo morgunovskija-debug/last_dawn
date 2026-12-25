@@ -265,5 +265,43 @@ LD.DIALOGUES = {
                 ]
             }
         }
+    },
+
+    lyra_wilds: {
+        speaker: 'Botanist Lyra',
+        portrait: 'scholar',
+        start: 'n1',
+        nodes: {
+            n1: {
+                text: 'Careful along the canopy, traveler! These spore-blooms launch you high toward the Ancient Wall Jump Shrine, and crumbling roots snap seconds after you step on them.',
+                choices: [
+                    { label: 'How do I calm the Blightroot Sovereign?', next: 'tip' },
+                    { label: 'I will explore the Overgrown Wilds carefully.', next: null, action: { startQuest: 'q_wilds_spire' } }
+                ]
+            },
+            tip: {
+                text: 'Try breaking cracked briar walls with Heavy Attacks [K] or Ancient Pulse! Behind one lies the Halo of Gentle Light.',
+                choices: [{ label: 'Thank you, Lyra.', next: null, action: { startQuest: 'q_wilds_spire' } }]
+            }
+        }
+    },
+
+    oren_archives: {
+        speaker: 'Scribe Oren',
+        portrait: 'scholar',
+        start: 'n1',
+        nodes: {
+            n1: {
+                text: 'Water seeped into half the Athenaeum, yet the Echo Bell still reveals hidden ink bridges high above the shelves. Archivist Veyra protects the deeper wing.',
+                choices: [
+                    { label: 'Can Veyra be reasoned with?', next: 'veyra' },
+                    { label: 'I\'ll respect the Archives.', next: null, action: { startQuest: 'q_sunken_lore' } }
+                ]
+            },
+            veyra: {
+                text: 'Yes! Show her you came to preserve Asterion\'s memory, not burn it. Watch for invisible bridges near the upper Cipher pedestal.',
+                choices: [{ label: 'I will seek her out peacefully.', next: null, action: { startQuest: 'q_sunken_lore' } }]
+            }
+        }
     }
 };

@@ -44,6 +44,10 @@ LD.Bosses = (() => {
         }
     };
 
+    if (LD.BOSS_CATALOGUE) {
+        Object.assign(CONFIG, LD.BOSS_CATALOGUE);
+    }
+
     let active = null;
 
     function clear() {
@@ -58,17 +62,21 @@ LD.Bosses = (() => {
             ...cfg,
             x: trigger.spawnX, y: trigger.spawnY,
             vx: 0, vy: 0, facing: -1,
+            arena: {
+                minX: trigger.arenaMinX ?? 40,
+                maxX: trigger.arenaMaxX ?? (LD.World.region ? LD.World.region.width - 40 : 2800)
+            },
             maxHp: cfg.hp, hp: cfg.hp,
             mercy: 0,
             actCount: 0,
             actAwaitingDamage: false,
-            actDamageRequired: Math.max(20, Math.ceil(cfg.hp * 0.1)),
+            actDamageRequired: Math.max(16, Math.ceil(cfg.hp * 0.1)),
             damageSinceAct: 0,
             nearlyDead: false,
             pacified: false,
             phase: 1,
             stateTimer: 1.4,
-            telegraph: 'Tip: Fight OR press [T] to Talk & Pacify!',
+            telegraph: cfg.intro || 'Tip: Fight OR press [T] to Talk & Pacify!',
             pendingAttack: null,
             warnTimer: 0, hurtTimer: 0, animTime: 0,
             illusions: [],
@@ -76,7 +84,7 @@ LD.Bosses = (() => {
         };
         LD.Audio.playMusic('boss');
         LD.Journal.record(trigger.bossId);
-        LD.UI.toast(`BOSS ENCOUNTER: ${cfg.name}`);
+        LD.UI.showRegionBanner(cfg.isMini ? `MINI-BOSS: ${cfg.name}` : `BOSS: ${cfg.name}`, cfg.intro || 'Multi-phase Guardian Encounter');
         LD.UI.updateBossHUD(active);
     }
 
@@ -270,7 +278,7 @@ LD.Bosses = (() => {
             if (active.stateTimer <= 0) chooseAttack();
         }
 
-        if (active.id === 'solara') {
+        if (active.id === 'solara' || active.id === 'first_light' || active.id === 'void_seraph' || active.id === 'prism_colossus') {
             const hoverY = reg.groundY - 175 + Math.sin(active.animTime * 2.6) * 28;
             active.y += (hoverY - active.y) * Math.min(1, dt * 3);
         } else {
@@ -282,8 +290,8 @@ LD.Bosses = (() => {
             }
         }
 
-        const minX = reg.bossTrigger ? reg.bossTrigger.arenaMinX : 40;
-        const maxX = reg.bossTrigger ? reg.bossTrigger.arenaMaxX - active.w : reg.width - active.w - 40;
+        const minX = active.arena ? active.arena.minX : (reg.bossTrigger ? reg.bossTrigger.arenaMinX : 40);
+        const maxX = (active.arena ? active.arena.maxX : (reg.bossTrigger ? reg.bossTrigger.arenaMaxX : reg.width - 40)) - active.w;
         active.x = Math.max(minX, Math.min(maxX, active.x + active.vx * dt));
         LD.UI.updateBossHUD(active);
     }
@@ -292,19 +300,25 @@ LD.Bosses = (() => {
         const b = active;
         b.stateTimer = (b.nearlyDead ? 2.2 : Math.max(0.9, 1.9 - b.phase * 0.35));
 
-        if (b.id === 'argos') {
-            const pool = b.phase === 1 ? ['heavy_slash', 'shockwave'] : ['heavy_slash', 'shockwave', 'core_blast'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.6);
-        } else if (b.id === 'solara') {
-            const pool = b.phase === 1 ? ['fire_volley', 'dive_strike'] : ['fire_volley', 'dive_strike', 'solar_wave'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.6);
-        } else if (b.id === 'nyx') {
+        if (b.id === 'argos' || b.id === 'ash_warlord' || b.id === 'royal_thornguard') {
+            const pool = b.phase === 1 ? ['heavy_slash', 'shockwave'] : ['heavy_slash', 'shockwave', 'core_blast', 'dive_strike'];
+            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.58);
+        } else if (b.id === 'solara' || b.id === 'frost_matriarch' || b.id === 'glacial_knight') {
+            const pool = b.phase === 1 ? ['fire_volley', 'dive_strike'] : ['fire_volley', 'dive_strike', 'solar_wave', 'summon_minion'];
+            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.58);
+        } else if (b.id === 'nyx' || b.id === 'hollow_executioner' || b.id === 'abyssal_monarch' || b.id === 'rooftop_duelist' || b.id === 'ink_wraith') {
             const pool = b.phase === 1 ? ['shadow_bolt', 'teleport_strike']
-                : (b.phase === 2 ? ['shadow_bolt', 'teleport_strike', 'illusions'] : ['shadow_bolt', 'shockwave', 'solar_wave']);
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.55);
+                : (b.phase === 2 ? ['shadow_bolt', 'teleport_strike', 'illusions'] : ['shadow_bolt', 'shockwave', 'solar_wave', 'teleport_strike']);
+            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.54);
+        } else if (b.id === 'forgotten_king' || b.id === 'overgrown_behemoth' || b.id === 'archive_curator' || b.id === 'clockwork_titan') {
+            const pool = b.phase === 1 ? ['heavy_slash', 'core_blast', 'summon_minion'] : ['heavy_slash', 'shockwave', 'core_blast', 'summon_minion'];
+            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.58);
+        } else if (b.id === 'solar_architect' || b.id === 'first_light' || b.id === 'crystal_guardian' || b.id === 'last_astronomer') {
+            const pool = b.phase === 1 ? ['fire_volley', 'core_blast'] : ['fire_volley', 'solar_wave', 'laser_sweep', 'teleport_strike'];
+            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.62);
         } else {
             const pool = ['core_blast', 'shockwave', 'fire_volley'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.55);
+            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.56);
         }
     }
 
@@ -321,7 +335,9 @@ LD.Bosses = (() => {
             solar_wave: 'WARNING: Unstable Energy Wave!',
             shadow_bolt: 'WARNING: Dark Projectiles!',
             teleport_strike: 'WARNING: Shadow Blink Strike!',
-            illusions: 'WARNING: Shadow Illusions!'
+            illusions: 'WARNING: Shadow Illusions!',
+            summon_minion: 'WARNING: Summoning Reinforcements!',
+            laser_sweep: 'WARNING: Celestial Beam Barrage!'
         };
         active.telegraph = labels[kind] || 'WARNING!';
     }
@@ -365,11 +381,25 @@ LD.Bosses = (() => {
             LD.Engine.spawnBurst(b.x + b.w / 2, LD.World.region.groundY - 10, '#ff6438', 18, 220);
             if (Math.hypot(pCx - (b.x + b.w / 2), pCy - (b.y + b.h / 2)) < 95) p.takeDamage(22 + b.phase * 4, b.facing);
         } else if (kind === 'teleport_strike') {
-            b.x = Math.max(LD.World.region.bossTrigger.arenaMinX, Math.min(LD.World.region.bossTrigger.arenaMaxX - b.w, p.x - b.facing * 95));
+            const arMin = b.arena ? b.arena.minX : 40;
+            const arMax = (b.arena ? b.arena.maxX : LD.World.region.width - 40) - b.w;
+            b.x = Math.max(arMin, Math.min(arMax, p.x - b.facing * 95));
             LD.Engine.spawnBurst(b.x + b.w / 2, b.y + b.h / 2, '#a76df2', 14, 150);
             if (Math.abs(pCx - (b.x + b.w / 2)) < 90) p.takeDamage(20 + b.phase * 3, b.facing);
         } else if (kind === 'illusions') {
             b.illusions = [{ x: b.x - 160, y: b.y, life: 4 }, { x: b.x + 160, y: b.y, life: 4 }];
+        } else if (kind === 'summon_minion') {
+            const activeCount = (LD.Enemies.list || []).filter(e => !e.dead && e.isSummon).length;
+            if (activeCount < 2 && b.summonType) {
+                LD.Enemies.spawnSummon(b.summonType, cx - 120, b.y);
+            } else {
+                for (const dir of [-1, 1]) LD.Engine.spawnProjectile({ x: cx, y: cy, vx: dir * 310, vy: -90, gravity: 420, r: 9, dmg: 16, team: 'enemy', life: 2.0, color: b.tint || '#facc15' });
+            }
+        } else if (kind === 'laser_sweep') {
+            LD.Audio.playSFX('solar');
+            for (let i = -2; i <= 2; i++) {
+                LD.Engine.spawnProjectile({ x: cx, y: cy - 10, vx: b.facing * 430, vy: i * 95, r: 8, dmg: 18 + b.phase * 3, team: 'enemy', life: 1.8, color: '#fef08a' });
+            }
         }
     }
 
@@ -378,6 +408,11 @@ LD.Bosses = (() => {
         if (bossId === 'solara') LD.Quests.completeObjective('q_sun_phoenix', 'boss_solara');
         if (bossId === 'nyx') LD.Quests.completeObjective('q_devourer', 'boss_nyx');
         if (bossId === 'solaris_vessel') LD.Quests.completeObjective('q_heart_dawn', 'boss_vessel');
+        if (bossId === 'overgrown_behemoth') LD.Quests.completeObjective('q_wilds_spire', 'boss_overgrown_behemoth');
+        if (bossId === 'crystal_guardian') LD.Quests.completeObjective('q_crystal_deep', 'boss_crystal_guardian');
+        if (bossId === 'archive_curator') LD.Quests.completeObjective('q_sunken_lore', 'boss_archive_curator');
+        if (bossId === 'solar_architect') LD.Quests.completeObjective('q_observatory_sky', 'boss_solar_architect');
+        if (bossId === 'abyssal_monarch') LD.Quests.completeObjective('q_abyss_depths', 'boss_abyssal_monarch');
     }
 
     function onSpared() {
@@ -455,6 +490,17 @@ LD.Bosses = (() => {
             LD.UI.toast(outcome === 'kill'
                 ? 'Vessel Destroyed! Approach the Containment Core Console.'
                 : 'Vessel Pacified! Approach the Containment Core Console.');
+        }
+
+        const cfg = CONFIG[bossId];
+        if (cfg && cfg.rewardArtifact) {
+            if (!LD.Inventory.has(cfg.rewardArtifact, 1) && !Object.values(LD.Inventory.equipped).includes(cfg.rewardArtifact)) {
+                LD.Inventory.add(cfg.rewardArtifact, 1);
+            }
+            LD.Inventory.add('greater_potion', 1);
+            LD.UI.toast(`${outcome === 'kill' ? 'Defeated' : 'Spared'} ${cfg.name} — Obtained ${LD.Items.get(cfg.rewardArtifact)?.name || cfg.rewardArtifact}!`);
+        } else if (cfg && !['argos', 'solara', 'nyx', 'solaris_vessel'].includes(bossId)) {
+            LD.UI.toast(`${outcome === 'kill' ? 'Defeated' : 'Spared'} ${cfg.name}!`);
         }
 
         LD.World.recalcCorruption();

@@ -121,5 +121,56 @@ LD.QUESTS = {
             { id: 'collect_coils', text: 'Hold Ancient Mechanism Coils', target: 3 }
         ],
         rewards: { xp: 150, shards: 120, item: 'relic_box' }
+    },
+    q_wilds_spire: {
+        id: 'q_wilds_spire',
+        title: 'Heartwood Canopy',
+        category: 'Exploration',
+        desc: 'Explore the Overgrown Wilds, learn Wall Jump, and resolve the Blightroot Sovereign.',
+        objectives: [
+            { id: 'learn_wall_jump', text: 'Unlock Wall Jump Shrine', target: 1 },
+            { id: 'boss_overgrown_behemoth', text: 'Resolve Blightroot Sovereign', target: 1 }
+        ],
+        rewards: { xp: 240, shards: 140 }
+    },
+    q_crystal_deep: {
+        id: 'q_crystal_deep',
+        title: 'Singing Crystal Chasms',
+        category: 'Exploration',
+        desc: 'Brave Crystal Caverns, unlock Crystal Dash, and overcome or pacify the Crystal Guardian.',
+        objectives: [
+            { id: 'boss_crystal_guardian', text: 'Resolve The Crystal Guardian', target: 1 }
+        ],
+        rewards: { xp: 280, shards: 170 }
+    },
+    q_sunken_lore: {
+        id: 'q_sunken_lore',
+        title: 'Ink of Forgotten Kings',
+        category: 'Side',
+        desc: 'Meet Scribe Oren in the Sunken Archives and settle Archivist Veyra\'s defense.',
+        objectives: [
+            { id: 'boss_archive_curator', text: 'Resolve Archivist Veyra', target: 1 }
+        ],
+        rewards: { xp: 300, shards: 190 }
+    },
+    q_observatory_sky: {
+        id: 'q_observatory_sky',
+        title: 'The Architect\'s Orrery',
+        category: 'Exploration',
+        desc: 'Ascend to the Solar Observatory and confront or reason with the Solar Architect.',
+        objectives: [
+            { id: 'boss_solar_architect', text: 'Resolve The Solar Architect', target: 1 }
+        ],
+        rewards: { xp: 450, shards: 280 }
+    },
+    q_abyss_depths: {
+        id: 'q_abyss_depths',
+        title: 'Crown of the Void',
+        category: 'Hidden',
+        desc: 'Descend into The Abyss, master Shadow Dash, and face the Abyssal Monarch.',
+        objectives: [
+            { id: 'boss_abyssal_monarch', text: 'Resolve The Abyssal Monarch', target: 1 }
+        ],
+        rewards: { xp: 520, shards: 340 }
     }
 };

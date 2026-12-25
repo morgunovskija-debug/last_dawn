@@ -835,6 +835,8 @@ html, body {
 
 /* Puzzles & Undertale ACT Box */
 .puzzle-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.puzzle-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.puzzle-tile:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 .circuit-grid { display: grid; grid-template-columns: repeat(4, 76px); gap: 6px; }
 .puzzle-tile { cursor: pointer; border-radius: 4px; transition: transform 0.08s; }
 .puzzle-tile:hover { transform: scale(1.04); }

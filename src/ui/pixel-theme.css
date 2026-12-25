@@ -316,3 +316,260 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
     .bal-grid { gap: 10px; }
     .seq-btn { padding: 10px; font-size: 17px; }
 }
+
+/* Solar laboratory console title screen, based on the abandoned facility reference. */
+.menu-overlay {
+    justify-content: center;
+    align-items: center;
+    padding: 30px 28px 54px;
+    background-color: #09091c;
+    background-image: linear-gradient(90deg, #08091dcc, #10102b66 65%, #07091caa), url('../../assets/art/pixel-main-menu.png');
+    background-position: center;
+    background-size: cover;
+}
+.menu-overlay::before {
+    content: '';
+    position: absolute;
+    inset: 20px;
+    border: 3px solid #454083;
+    box-shadow: inset 0 0 0 4px #10102a, 0 0 0 4px #090a1d, 0 0 28px #6358c255;
+    pointer-events: none;
+}
+.menu-overlay::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    inset: 30px 2.2vw;
+    pointer-events: none;
+    opacity: 0.72;
+    background:
+        radial-gradient(ellipse, #49785a 0 5px, transparent 6px) 2% 8% / 24px 34px repeat-y,
+        radial-gradient(ellipse, #49785a 0 5px, transparent 6px) 98% 17% / 24px 34px repeat-y,
+        repeating-linear-gradient(180deg, transparent 0 19px, #2c543c 20px 25px, transparent 26px 41px);
+    mask-image: linear-gradient(90deg, #000 0, #000 3%, transparent 8%, transparent 92%, #000 97%, #000 100%);
+}
+.menu-console {
+    position: relative;
+    z-index: 1;
+    width: min(1190px, 100%);
+    min-height: min(610px, 84vh);
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 58px);
+    padding: clamp(20px, 2vw, 26px);
+    background: linear-gradient(135deg, #11102beF, #0c0c25f2 70%, #141035f5);
+    border: 6px solid #514a9b;
+    outline: 4px solid #15132f;
+    box-shadow: inset 0 0 0 4px #24204d, inset 0 0 0 7px #0b0b21, 7px 8px #030411cc, 0 0 32px #7564e322;
+}
+.menu-panel {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    animation: revealMenu 0.7s ease-out both;
+}
+.menu-eyebrow {
+    color: #8582d3;
+    font-size: 19px;
+    letter-spacing: 0.08em;
+    margin-bottom: 12px;
+}
+.menu-eyebrow > span {
+    width: auto;
+    height: auto;
+    background: none;
+    box-shadow: none;
+}
+.menu-eyebrow > span::before {
+    content: '*';
+    color: #8279e5;
+    font: 54px/0.8 var(--pixel-font);
+}
+.game-title {
+    color: #837ce2;
+    font-size: clamp(58px, 5.2vw, 82px);
+    line-height: 0.8;
+    letter-spacing: 0.015em;
+    text-shadow: 3px 3px #282359, 6px 6px #080816;
+}
+.game-title > span { color: #8e87f0; }
+.game-subtitle {
+    margin-top: 15px;
+    color: #6d6aa9;
+    font-size: 16px;
+    letter-spacing: 0.06em;
+}
+.menu-divider {
+    width: 100%;
+    margin: 16px 0 12px;
+    color: #7772cb;
+}
+.menu-divider::before, .menu-divider::after {
+    height: 2px;
+    background: #45417f;
+    box-shadow: 0 2px #0b0b20;
+}
+.menu-buttons {
+    width: 100%;
+    gap: 9px;
+}
+.menu-buttons .btn {
+    min-height: 52px;
+    padding: 7px 14px;
+    border: 3px solid #49448f;
+    color: #8e89e4;
+    background: #100f2ceF;
+    box-shadow: inset 3px 3px #211f52, inset -3px -3px #080819, 4px 4px #050512;
+    font-size: 25px;
+    letter-spacing: 0.02em;
+}
+.menu-buttons .btn-solar {
+    color: #d7faff;
+    border-color: #52d9ff;
+    background: #112d59;
+    box-shadow: inset 3px 3px #2c75b5, inset -3px -3px #0a1735, 0 0 14px #39bcff77, 4px 4px #050512;
+}
+.menu-buttons .btn:hover:not(:disabled), .menu-buttons .btn:focus-visible {
+    color: #e4fbff;
+    border-color: #66e4ff;
+    background: #172958;
+    outline: 2px solid #17143b;
+    outline-offset: 2px;
+    transform: translateX(3px);
+}
+.menu-buttons .btn:disabled { opacity: 0.62; }
+.menu-button-mark { color: #81a8ff; font-size: 0; min-width: 24px; text-align: center; }
+.menu-button-mark::before { font-size: 25px; }
+#btnContinue .menu-button-mark::before { content: '>'; }
+#btnNewGame .menu-button-mark::before { content: '*'; }
+#btnLoadGame .menu-button-mark::before { content: '+'; }
+#btnSettings .menu-button-mark::before { content: 'o'; }
+#btnCredits .menu-button-mark::before { content: '?'; }
+.menu-button-arrow { color: #62ddff; }
+.menu-hint {
+    margin: 15px 0 0;
+    color: #777aa8;
+    font-size: 15px;
+}
+.menu-hint kbd { color: #aaa9e7; }
+.menu-hint > span { color: #494579; }
+.menu-showcase {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.menu-showcase-art {
+    position: relative;
+    min-height: 350px;
+    overflow: hidden;
+    border: 10px solid #34326f;
+    outline: 3px solid #7770d1;
+    background: linear-gradient(140deg, #120f37aa, #13113b33 58%, #09091ecc), url('../../assets/art/pixel-bg-lab.png') center 38% / cover;
+    box-shadow: inset 0 0 0 3px #100f2c, 5px 5px #050511;
+}
+.menu-showcase-art::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #0c0b25bb, transparent 45%), linear-gradient(90deg, #13103955, #20205a22);
+}
+.menu-showcase-art::after {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    border: 2px solid #6762bd88;
+    pointer-events: none;
+}
+.menu-moon {
+    position: absolute;
+    z-index: 1;
+    top: 11%;
+    left: 18%;
+    width: clamp(74px, 8vw, 116px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #a48df3, #6754bd 68%, #473a94);
+    box-shadow: 0 0 35px #8468e588, inset -12px -8px #40388777;
+    image-rendering: pixelated;
+}
+.menu-solar-array {
+    position: absolute;
+    z-index: 2;
+    left: 27%;
+    bottom: 20%;
+    width: 58%;
+    height: 34%;
+    transform: rotate(-15deg) skewX(-8deg);
+    border: 4px solid #9286ff;
+    background-color: #111848;
+    background-image: repeating-linear-gradient(90deg, transparent 0 28px, #6f82df 28px 30px), repeating-linear-gradient(0deg, transparent 0 22px, #6f82df 22px 24px), linear-gradient(135deg, #242c76, #10143e);
+    background-size: 30px 24px, 30px 24px, 100% 100%;
+    box-shadow: 4px 5px #08091d, 0 0 14px #717bff55;
+}
+.menu-solar-array::before {
+    content: '';
+    position: absolute;
+    left: 42%;
+    top: 100%;
+    width: 18px;
+    height: 50px;
+    background: #282753;
+    border: 3px solid #6762a9;
+    transform: skewX(8deg) rotate(15deg);
+    transform-origin: top;
+}
+.menu-solar-array > span {
+    position: absolute;
+    left: 16%;
+    top: 100%;
+    width: 74%;
+    height: 8px;
+    background: #282753;
+    border: 2px solid #6762a9;
+}
+.menu-system-readout {
+    min-height: 84px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 12px 16px;
+    border: 3px solid #39346f;
+    background: #0e0d29eF;
+    box-shadow: inset 0 0 0 2px #1e1b4a, 4px 4px #050511;
+    color: #6867ae;
+    font-size: 17px;
+}
+.menu-system-readout strong, .menu-system-readout span { display: block; }
+.menu-system-readout strong { color: #8983da; font-size: 21px; font-weight: 400; }
+.menu-system-readout p { grid-column: 1; margin: 0; }
+.menu-system-readout b { color: #d94d70; font-weight: 400; }
+.menu-status-graph { height: 34px; display: flex; align-items: end; gap: 4px; }
+.menu-status-graph i { width: 8px; height: 12px; background: #49458a; }
+.menu-status-graph i:nth-child(2) { height: 19px; }
+.menu-status-graph i:nth-child(3) { height: 27px; }
+.menu-status-graph i:nth-child(4) { height: 20px; }
+.menu-status-graph i:nth-child(5) { height: 30px; background: #46c9ff; }
+.menu-footer {
+    z-index: 1;
+    left: clamp(34px, 5vw, 72px);
+    right: clamp(34px, 5vw, 72px);
+    bottom: 12px;
+    color: #75739e;
+    font-size: 13px;
+}
+
+@media (max-width: 760px) {
+    .menu-overlay { align-items: flex-start; overflow-y: auto; padding: 20px 14px 48px; }
+    .menu-overlay::before { inset: 8px; }
+    .menu-console { width: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px; }
+    .game-title { font-size: clamp(48px, 11vw, 74px); }
+    .menu-showcase { gap: 12px; }
+    .menu-showcase-art { min-height: 210px; }
+    .menu-moon { width: 68px; }
+    .menu-system-readout { font-size: 14px; }
+    .menu-system-readout strong { font-size: 18px; }
+    .menu-footer { position: relative; left: auto; right: auto; bottom: auto; width: min(100%, 620px); margin: 12px 0 0; flex-wrap: wrap; font-size: 11px; }
+}

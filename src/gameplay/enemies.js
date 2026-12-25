@@ -56,7 +56,52 @@ LD.Enemies = (() => {
                             ] }
     };
 
+    if (LD.ENEMY_CATALOGUE) {
+        for (const [k, v] of Object.entries(LD.ENEMY_CATALOGUE)) {
+            TEMPLATES[k] = {
+                ...v,
+                acts: (TEMPLATES[k] && TEMPLATES[k].acts) || v.acts || [
+                    { label: `Observe ${v.name}'s pattern and step calmly`, mercy: 55, reply: `${v.name} hesitates as your Resonator hums peacefully.` },
+                    { label: `Extend a Resonator harmony toward ${v.name}`, mercy: 65, reply: `${v.name} lowers its guard, calmed by the steady light.` }
+                ]
+            };
+        }
+    }
+
     let list = [];
+
+    function spawnSummon(type, x, y) {
+        const reg = LD.World.region;
+        const t = TEMPLATES[type];
+        if (!reg || !t || list.length >= 24) return null;
+        const en = {
+            type,
+            uniqueId: null,
+            spawnKey: null,
+            name: t.name,
+            x: Math.max(60, Math.min(reg.width - 80, x)),
+            y,
+            spawnX: x,
+            w: t.w, h: t.h,
+            vx: 0, vy: 0,
+            facing: -1,
+            hp: Math.round(t.hp * 0.65),
+            maxHp: Math.round(t.hp * 0.65),
+            mercy: 0, actCount: 0, actAwaitingDamage: false,
+            actDamageRequired: Math.max(6, Math.ceil(t.hp * 0.08)),
+            damageSinceAct: 0,
+            dmg: Math.round(t.dmg * 0.85),
+            spd: t.spd, detect: t.detect, xp: Math.round(t.xp * 0.5),
+            shards: [6, 12], loot: t.loot, acts: t.acts,
+            summonType: t.summonType || null,
+            isStarterDuo: false, behavior: t.behavior,
+            shielded: false, attackTimer: 0.9, windupTimer: 0, hurtTimer: 0, burnTimer: 0,
+            animTime: Math.random() * 4, dead: false, spared: false, isSummon: true
+        };
+        list.push(en);
+        LD.Engine.spawnBurst(en.x + en.w / 2, en.y + en.h / 2, '#a855f7', 10, 130);
+        return en;
+    }
 
     function spawnForRegion(reg) {
         list = [];
@@ -93,6 +138,7 @@ LD.Enemies = (() => {
                 shards: t.shards,
                 loot: t.loot,
                 acts: t.acts || [],
+                summonType: t.summonType || null,
                 isStarterDuo: !!t.isStarterDuo,
                 behavior: t.behavior,
                 shielded: false,
@@ -141,8 +187,9 @@ LD.Enemies = (() => {
                 }
             }
 
-            if (en.behavior === 'ranged_fly') {
+            if (en.behavior === 'ranged_fly' || en.behavior === 'swooper') {
                 en.y += Math.sin(en.animTime * 3) * 28 * dt;
+                en.y = Math.max(120, Math.min((reg.groundY || 520) - en.h - 24, en.y));
             } else {
                 en.vy = Math.min(800, en.vy + 1400 * dt);
                 en.y += en.vy * dt;
@@ -298,6 +345,19 @@ LD.Enemies = (() => {
     function kill(en) {
         if (en.dead || en.spared) return;
         en.dead = true;
+        if (LD.Inventory.getEquipmentBonuses().uniqueEffects.has('kill_siphon')) {
+            LD.Player.heal(12);
+        }
+        if (en.behavior === 'exploder') {
+            for (let i = 0; i < 6; i++) {
+                const a = (Math.PI * 2 / 6) * i;
+                LD.Engine.spawnProjectile({
+                    x: en.x + en.w / 2, y: en.y + en.h / 2,
+                    vx: Math.cos(a) * 240, vy: Math.sin(a) * 240,
+                    r: 7, dmg: Math.round(en.dmg * 0.85), team: 'enemy', life: 1.5, color: '#fb923c'
+                });
+            }
+        }
         if (en.spawnKey && !LD.World.state.resolvedEnemies.includes(en.spawnKey)) {
             LD.World.state.resolvedEnemies.push(en.spawnKey);
         }
@@ -426,6 +486,7 @@ LD.Enemies = (() => {
         get catalogue() { return TEMPLATES; },
         get list() { return list; },
         spawnForRegion,
+        spawnSummon,
         update,
         recordDamageAfterAct,
         openTalkNearest,

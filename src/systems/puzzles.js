@@ -31,6 +31,18 @@ LD.Puzzles = (() => {
         return icon;
     }
 
+    function puzzleRng(salt = '') {
+        let seed = 2166136261;
+        for (const char of String(activeMech?.id || '') + salt) {
+            seed ^= char.charCodeAt(0);
+            seed = Math.imul(seed, 16777619);
+        }
+        return () => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed / 4294967296;
+        };
+    }
+
     function open(mechanism) {
         LD.UI.openCustomModal(mechanism.puzzleTitle || 'Ancient Mechanism', (body) => {
             activeMech = mechanism;
@@ -63,29 +75,36 @@ LD.Puzzles = (() => {
     function renderCircuitPuzzle(body) {
         // Each tile has connections [N,E,S,W] as bitmask: 1=N, 2=E, 4=S, 8=W
         const TYPES = {
+            end:      1,  // Single open conduit
             straight: 5,  // N-S (rotates to E-W = 10)
             corner:   6,  // E-S
             tee:      7   // N-E-S
         };
-        // Guaranteed solvable preset scrambled by random initial rotations
+        // The intended route zig-zags through relay tiles (1,1) and (2,2).
         const base = [
-            ['corner', 'straight', 'corner', 'corner'],
-            ['tee',    'corner',   'tee',    'straight'],
-            ['straight','tee',     'corner', 'tee'],
-            ['corner', 'straight', 'straight','corner']
+            ['end',    'corner', 'straight', 'tee'],
+            ['straight','corner', 'corner',  'straight'],
+            ['tee',    'straight','corner',  'corner'],
+            ['corner', 'straight','tee',     'end']
         ];
-        // Set solved orientations first, then scramble
+        // These orientations connect Source -> both relays -> Core.
         const solvedRot = [
-            [1, 1, 2, 0], // (0,0)->E, (0,1) E-W, (0,2) S-W
-            [0, 1, 2, 0],
-            [0, 0, 1, 0],
-            [0, 1, 1, 3]
+            [1, 1, 0, 0],
+            [0, 3, 1, 0],
+            [0, 0, 3, 1],
+            [0, 0, 0, 0]
         ];
-        const grid = base.map((row, r) => row.map((kind, c) => ({
-            kind,
-            rot: (solvedRot[r][c] + 1 + ((r + c) % 3)) % 4,
-            lit: false
-        })));
+        const rng = puzzleRng('circuit');
+        const grid = base.map((row, r) => row.map((kind, c) => {
+            const scramble = r === 0 && c === 0 ? 2 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 3);
+            return {
+                kind,
+                correctRot: solvedRot[r][c],
+                rot: (solvedRot[r][c] + scramble) % 4,
+                relay: (r === 1 && c === 1) || (r === 2 && c === 2),
+                lit: false
+            };
+        }));
         // Ensure source (0,0) and sink (3,3) have clean visual hints
         function maskAt(r, c) {
             const cell = grid[r][c];
@@ -113,21 +132,34 @@ LD.Puzzles = (() => {
                     }
                 }
             }
-            return grid[3][3].lit && (maskAt(0, 0) & 2 || maskAt(0, 0) & 4);
+            return grid[1][1].lit && grid[2][2].lit && grid[3][3].lit;
         }
 
         body.innerHTML = `
             <div class="puzzle-wrap">
                 <p class="small-note">Click conduit tiles to rotate them 90°. Connect the <b style="color:#facc15">☀ Source (Top-Left)</b> to the <b style="color:#38bdf8">◈ Core (Bottom-Right)</b>.</p>
+                <p class="small-note">Your power route must also pass through both purple relay tiles.</p>
                 <div id="circuitGrid" class="circuit-grid"></div>
+                <div class="puzzle-tools">
+                    <button id="circuitUndo" class="btn btn-small" type="button">Undo Turn</button>
+                    <button id="circuitHint" class="btn btn-small" type="button">Find a Hint</button>
+                    <button id="circuitReset" class="btn btn-small" type="button">Reset Grid</button>
+                </div>
                 <div id="circuitStatus" class="puzzle-status">Power Flow: Disconnected</div>
             </div>`;
         const container = body.querySelector('#circuitGrid');
+        const initialRot = grid.map(row => row.map(cell => cell.rot));
+        const moveStack = [];
+        let hintCell = null;
+        let completed = false;
 
         function drawTile(r, c) {
             const cv = document.createElement('canvas');
             cv.width = 76; cv.height = 76;
             cv.className = 'puzzle-tile';
+            cv.tabIndex = 0;
+            cv.setAttribute('role', 'button');
+            cv.setAttribute('aria-label', `Conduit row ${r + 1}, column ${c + 1}${grid[r][c].relay ? ', relay' : ''}. Rotate with Enter or Space.`);
             const ctx = cv.getContext('2d');
             ctx.imageSmoothingEnabled = false;
             const m = maskAt(r, c);
@@ -135,8 +167,8 @@ LD.Puzzles = (() => {
 
             ctx.fillStyle = lit ? '#163042' : '#151929';
             ctx.fillRect(0, 0, 76, 76);
-            ctx.strokeStyle = lit ? '#38bdf8' : '#334155';
-            ctx.lineWidth = 3;
+            ctx.strokeStyle = hintCell === `${r},${c}` ? '#facc15' : lit ? '#38bdf8' : '#334155';
+            ctx.lineWidth = hintCell === `${r},${c}` ? 5 : 3;
             ctx.strokeRect(2, 2, 72, 72);
 
             ctx.fillStyle = lit ? '#facc15' : '#64748b';
@@ -149,18 +181,31 @@ LD.Puzzles = (() => {
             if (r === 0 && c === 0) {
                 ctx.fillStyle = '#facc15';
                 ctx.font = 'bold 14px monospace';
-                ctx.fillText('☀', 8, 20);
+                ctx.fillText('S', 8, 20);
             }
             if (r === 3 && c === 3) {
                 ctx.fillStyle = lit ? '#4ade80' : '#38bdf8';
                 ctx.font = 'bold 14px monospace';
-                ctx.fillText('◈', 54, 66);
+                ctx.fillText('C', 54, 66);
+            }
+            if (grid[r][c].relay) {
+                ctx.fillStyle = lit ? '#4ade80' : '#c084fc';
+                ctx.font = 'bold 14px monospace';
+                ctx.fillText('R', 7, 67);
             }
 
-            cv.onclick = () => {
+            const turn = () => {
+                if (completed) return;
+                moveStack.push({ r, c, rot: grid[r][c].rot });
                 grid[r][c].rot = (grid[r][c].rot + 1) % 4;
+                hintCell = null;
                 LD.Audio.playSFX('ui');
                 redraw();
+                container.children[r * 4 + c]?.focus({ preventScroll: true });
+            };
+            cv.onclick = turn;
+            cv.onkeydown = (event) => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); turn(); }
             };
             return cv;
         }
@@ -172,14 +217,38 @@ LD.Puzzles = (() => {
                 for (let c = 0; c < 4; c++) container.appendChild(drawTile(r, c));
             }
             const status = body.querySelector('#circuitStatus');
+            const relayCount = Number(grid[1][1].lit) + Number(grid[2][2].lit);
+            status.textContent = `Relays charged: ${relayCount}/2 | Turns: ${moveStack.length}`;
             if (ok) {
-                status.textContent = 'CIRCUIT COMPLETE! Power Restored!';
+                if (completed) return;
+                completed = true;
+                status.textContent = `CIRCUIT COMPLETE! Power restored in ${moveStack.length} turns!`;
                 status.style.color = '#4ade80';
                 schedule(solve, 550);
-            } else {
-                status.textContent = 'Power Flow: Routing...';
             }
         }
+        body.querySelector('#circuitUndo').onclick = () => {
+            if (completed) return;
+            const last = moveStack.pop();
+            if (!last) return;
+            grid[last.r][last.c].rot = last.rot;
+            hintCell = null;
+            redraw();
+        };
+        body.querySelector('#circuitReset').onclick = () => {
+            if (completed) return;
+            grid.forEach((row, r) => row.forEach((cell, c) => { cell.rot = initialRot[r][c]; }));
+            moveStack.length = 0;
+            hintCell = null;
+            redraw();
+        };
+        body.querySelector('#circuitHint').onclick = () => {
+            const route = [[0, 0], [0, 1], [1, 1], [1, 2], [2, 2], [2, 3], [3, 3]];
+            const next = route.find(([r, c]) => grid[r][c].rot !== grid[r][c].correctRot);
+            hintCell = next ? `${next[0]},${next[1]}` : null;
+            redraw();
+            if (next) body.querySelector('#circuitStatus').textContent = `Hint: inspect the glowing conduit at row ${next[0] + 1}, column ${next[1] + 1}.`;
+        };
         redraw();
     }
 
@@ -269,13 +338,22 @@ LD.Puzzles = (() => {
             { id: 2, label: '✦ LEAF',   color: '#4ade80' },
             { id: 3, label: '☾ SHADOW', color: '#c084fc' }
         ];
-        const seq = Array.from({ length: 4 }, () => Math.floor(Math.random() * 4));
+        const rounds = [3, 5].map((length) => {
+            const pattern = [];
+            while (pattern.length < length) {
+                const next = Math.floor(Math.random() * 4);
+                if (pattern.length && pattern[pattern.length - 1] === next) continue;
+                pattern.push(next);
+            }
+            return pattern;
+        });
+        let round = 0;
         let inputIdx = 0;
         let locked = true;
 
         body.innerHTML = `
             <div class="puzzle-wrap">
-                <p class="small-note">Watch the ancient rune pattern flash, then repeat the 4-rune ignition code.</p>
+                <p class="small-note">Repeat two rune rounds: a short warm-up, then a longer ignition code. Mistakes replay the current round.</p>
                 <div id="seqBtns" class="seq-grid"></div>
                 <div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:10px;">
                     <button id="btnReplaySeq" class="btn btn-small">Replay Pattern</button>
@@ -295,14 +373,21 @@ LD.Puzzles = (() => {
             b.onclick = () => {
                 if (locked) return;
                 flash(r.id);
-                if (r.id === seq[inputIdx]) {
+                if (r.id === rounds[round][inputIdx]) {
                     inputIdx++;
-                    status.textContent = `Matched ${inputIdx} / ${seq.length}`;
-                    if (inputIdx >= seq.length) {
-                        locked = true;
-                        status.textContent = 'CODE ACCEPTED!';
-                        status.style.color = '#4ade80';
-                        schedule(solve, 500);
+                    status.textContent = `Round ${round + 1} of ${rounds.length}: ${inputIdx} / ${rounds[round].length}`;
+                    if (inputIdx >= rounds[round].length) {
+                        if (round + 1 < rounds.length) {
+                            round++;
+                            status.textContent = `Round ${round} complete! Get ready for the longer pattern...`;
+                            status.style.color = '#4ade80';
+                            schedule(playPattern, 850);
+                        } else {
+                            locked = true;
+                            status.textContent = 'BOTH RUNE ROUNDS COMPLETE!';
+                            status.style.color = '#4ade80';
+                            schedule(solve, 500);
+                        }
                     }
                 } else {
                     inputIdx = 0;
@@ -325,17 +410,18 @@ LD.Puzzles = (() => {
 
         function playPattern() {
             clearTimers();
+            btns.forEach((button) => button.classList.remove('lit'));
             locked = true;
             inputIdx = 0;
             status.style.color = '#facc15';
-            status.textContent = 'Watch closely...';
-            seq.forEach((id, step) => {
+            status.textContent = `Round ${round + 1} of ${rounds.length}: watch closely...`;
+            rounds[round].forEach((id, step) => {
                 schedule(() => {
                     flash(id);
-                    if (step === seq.length - 1) {
+                    if (step === rounds[round].length - 1) {
                         schedule(() => {
                             locked = false;
-                            status.textContent = 'Your turn! Enter the 4-rune code.';
+                            status.textContent = `Your turn! Enter ${rounds[round].length} runes.`;
                         }, 360);
                     }
                 }, 480 * (step + 1));
@@ -356,23 +442,38 @@ LD.Puzzles = (() => {
             [0, 2, 0, 1, 0],
             [0, 0, 0, 0, 0]
         ];
-        // Pre-place adjustable mirrors at (0,2), (2,2), (2,4) etc so multiple clean routes exist
-        grid[0][1] = 2; // '\' -> deflects E to S (to row 2 col 1)
-        grid[2][1] = 1; // '/' -> wrong initially, click to toggle to '\' (2) -> deflects S to E!
-        grid[2][3] = 2; // '\' -> deflects E to S (row 3 col 3) -> click (3,3) to '\' to hit (3,4)!
-        grid[3][3] = 1; // '/' initially -> toggle to '\' (2) -> wait: S hitting '/' goes W, S hitting '\' goes E!
-        const editable = new Set(['0,1', '2,1', '2,3', '3,3', '0,3']);
+        const mirrorKeys = ['0,1', '2,1', '2,3', '3,3'];
+        const rng = puzzleRng('prism');
+        const wrongMirrors = new Set(mirrorKeys.filter(() => rng() < 0.5));
+        for (const key of mirrorKeys) {
+            if (wrongMirrors.size >= 2) break;
+            wrongMirrors.add(key);
+        }
+        for (const key of mirrorKeys) {
+            const [r, c] = key.split(',').map(Number);
+            grid[r][c] = wrongMirrors.has(key) ? 1 : 2;
+        }
+        const initialMirrors = grid.map(row => row.slice());
+        const editable = new Set(mirrorKeys);
 
         body.innerHTML = `
             <div class="puzzle-wrap">
                 <p class="small-note">Click <b style="color:#38bdf8">Mirror Nodes</b> to flip <code>/</code> and <code>\\</code>. Guide the golden laser from ☀ (Top-Left) into ◈ (Bottom-Right)!</p>
                 <canvas id="prismCv" width="450" height="320" class="puzzle-canvas" style="cursor:pointer"></canvas>
+                <div class="puzzle-tools">
+                    <button id="prismUndo" class="btn btn-small" type="button">Undo Flip</button>
+                    <button id="prismHint" class="btn btn-small" type="button">Find a Hint</button>
+                    <button id="prismReset" class="btn btn-small" type="button">Reset Mirrors</button>
+                </div>
                 <div id="prismStatus" class="puzzle-status">Aligning Mirrors...</div>
             </div>`;
         const cv = body.querySelector('#prismCv');
         const ctx = cv.getContext('2d');
         const status = body.querySelector('#prismStatus');
         const cw = 90, ch = 80;
+        const history = [];
+        let hintCell = null;
+        let completed = false;
 
         function traceBeam() {
             const pts = [{ x: 0, y: 0.5 }];
@@ -403,8 +504,8 @@ LD.Puzzles = (() => {
             for (let r = 0; r < 4; r++) {
                 for (let c = 0; c < 5; c++) {
                     const x = c * cw, y = r * ch;
-                    ctx.strokeStyle = editable.has(`${r},${c}`) ? '#38bdf8' : '#1e293b';
-                    ctx.lineWidth = editable.has(`${r},${c}`) ? 2 : 1;
+                    ctx.strokeStyle = hintCell === `${r},${c}` ? '#facc15' : editable.has(`${r},${c}`) ? '#38bdf8' : '#1e293b';
+                    ctx.lineWidth = hintCell === `${r},${c}` ? 4 : editable.has(`${r},${c}`) ? 2 : 1;
                     ctx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
                     const cell = grid[r][c];
                     if (cell === 3) {
@@ -435,9 +536,16 @@ LD.Puzzles = (() => {
             ctx.stroke();
 
             if (res.hit) {
-                status.textContent = 'BEAM ALIGNED!';
+                if (completed) return;
+                completed = true;
+                status.textContent = `BEAM ALIGNED in ${history.length} flips!`;
                 status.style.color = '#4ade80';
                 schedule(solve, 550);
+            } else {
+                status.textContent = `Mirrors tuned: ${mirrorKeys.filter(key => {
+                    const [r, c] = key.split(',').map(Number);
+                    return grid[r][c] === 2;
+                }).length}/4 | Flips: ${history.length}`;
             }
         }
 
@@ -445,25 +553,71 @@ LD.Puzzles = (() => {
             const rect = cv.getBoundingClientRect();
             const c = Math.floor(((e.clientX - rect.left) / rect.width) * 5);
             const r = Math.floor(((e.clientY - rect.top) / rect.height) * 4);
-            if (!editable.has(`${r},${c}`)) return;
+            if (completed || !editable.has(`${r},${c}`)) return;
+            history.push({ r, c, value: grid[r][c] });
             grid[r][c] = grid[r][c] === 1 ? 2 : 1;
+            hintCell = null;
             LD.Audio.playSFX('ui');
             draw();
+        };
+        body.querySelector('#prismUndo').onclick = () => {
+            if (completed) return;
+            const last = history.pop();
+            if (!last) return;
+            grid[last.r][last.c] = last.value;
+            hintCell = null;
+            draw();
+        };
+        body.querySelector('#prismReset').onclick = () => {
+            if (completed) return;
+            grid.forEach((row, r) => row.forEach((_, c) => { grid[r][c] = initialMirrors[r][c]; }));
+            history.length = 0;
+            hintCell = null;
+            draw();
+        };
+        body.querySelector('#prismHint').onclick = () => {
+            hintCell = mirrorKeys.find((key) => {
+                const [r, c] = key.split(',').map(Number);
+                return grid[r][c] !== 2;
+            }) || null;
+            draw();
+            if (hintCell) {
+                const [r, c] = hintCell.split(',').map(Number);
+                status.textContent = `Hint: inspect the glowing mirror at row ${r + 1}, column ${c + 1}.`;
+            }
         };
         draw();
     }
 
     // 5. ANCIENT RUNE BALANCE PUZZLE
     function renderBalancePuzzle(body) {
-        // Both columns total 5; the top row totals 4.
-        let slots = [1, 3, 2, 4]; // player swaps any two slots!
+        // Both columns total 5; the top row totals 4. Each seal gets its own layout.
+        const canonical = [1, 3, 2, 4];
+        let slots = canonical.slice();
+        if (activeMech?.id !== 'aeth_balance_1') {
+            const rng = puzzleRng('balance');
+            for (let i = slots.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [slots[i], slots[j]] = [slots[j], slots[i]];
+            }
+            if (slots[0] + slots[1] === 4 && slots[0] + slots[2] === 5 && slots[1] + slots[3] === 5) {
+                [slots[0], slots[1]] = [slots[1], slots[0]];
+            }
+        }
+        const initialSlots = slots.slice();
+        const history = [];
         let selected = null;
         let solved = false;
 
         body.innerHTML = `
             <div class="puzzle-wrap">
-                <p class="small-note">Click two crystal runes to swap them. Balance both Scales so <b>Left Pair = 5</b>, <b>Right Pair = 5</b>, and <b>Top Row = 4</b>.</p>
+                <p class="small-note">Click two crystal runes to swap them. Balance both columns to 5 and the top row to 4.</p>
                 <div id="balGrid" class="bal-grid"></div>
+                <div class="puzzle-tools">
+                    <button id="balUndo" class="btn btn-small" type="button">Undo Swap</button>
+                    <button id="balHint" class="btn btn-small" type="button">Find a Hint</button>
+                    <button id="balReset" class="btn btn-small" type="button">Reset Runes</button>
+                </div>
                 <div id="balStatus" class="puzzle-status">Swap runes to balance...</div>
             </div>`;
         const grid = body.querySelector('#balGrid');
@@ -486,7 +640,10 @@ LD.Puzzles = (() => {
                     LD.Audio.playSFX('ui');
                     if (selected === null) {
                         selected = idx;
+                    } else if (selected === idx) {
+                        selected = null;
                     } else {
+                        history.push([selected, idx]);
                         const tmp = slots[selected];
                         slots[selected] = slots[idx];
                         slots[idx] = tmp;
@@ -501,6 +658,7 @@ LD.Puzzles = (() => {
             const rightSum = slots[1] + slots[3];
             const topSum = slots[0] + slots[1];
             status.textContent = `Left Pair: ${leftSum}/5 · Right Pair: ${rightSum}/5 · Top Row: ${topSum}/4`;
+            status.textContent += ` | Swaps: ${history.length}`;
             if (leftSum === 5 && rightSum === 5 && topSum === 4) {
                 solved = true;
                 for (const button of grid.children) button.disabled = true;
@@ -509,6 +667,37 @@ LD.Puzzles = (() => {
                 schedule(solve, 550);
             }
         }
+        body.querySelector('#balUndo').onclick = () => {
+            if (solved) return;
+            const last = history.pop();
+            if (!last) return;
+            [slots[last[0]], slots[last[1]]] = [slots[last[1]], slots[last[0]]];
+            selected = null;
+            draw();
+        };
+        body.querySelector('#balReset').onclick = () => {
+            if (solved) return;
+            slots = initialSlots.slice();
+            history.length = 0;
+            selected = null;
+            draw();
+        };
+        body.querySelector('#balHint').onclick = () => {
+            if (solved) return;
+            const labels = ['Left Top', 'Right Top', 'Left Base', 'Right Base'];
+            for (let a = 0; a < slots.length; a++) {
+                for (let b = a + 1; b < slots.length; b++) {
+                    const trial = slots.slice();
+                    [trial[a], trial[b]] = [trial[b], trial[a]];
+                    if (trial[0] + trial[2] === 5 && trial[1] + trial[3] === 5 && trial[0] + trial[1] === 4) {
+                        status.textContent = `Hint: swap ${labels[a]} with ${labels[b]}.`;
+                        status.style.color = '#facc15';
+                        return;
+                    }
+                }
+            }
+            status.textContent = 'Hint: compare each column and the top row, then try a swap that improves two totals.';
+        };
         draw();
     }
 
