@@ -28,6 +28,10 @@ LD.Cutscene = (() => {
         if (!cv) return;
         const ctx = cv.getContext('2d');
         ctx.imageSmoothingEnabled = false;
+        if (kind === 'lab' && LD.Art.images.bg_lab) {
+            ctx.drawImage(LD.Art.images.bg_lab, 0, 40, 1280, 640, 0, 0, cv.width, cv.height);
+            return;
+        }
         ctx.fillStyle = '#090d1a';
         ctx.fillRect(0, 0, 240, 120);
 

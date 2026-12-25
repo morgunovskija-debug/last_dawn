@@ -12,6 +12,7 @@ LD.UI = (() => {
     const bossHud = document.getElementById('bossHud');
 
     let activePanel = null;
+    let menuTrigger = null;
     let customOnClose = null;
     let lastWeaponRendered = null;
     let lastAbilityRendered = null;
@@ -57,6 +58,7 @@ LD.UI = (() => {
     function updateHUD() {
         const p = LD.Player;
         const w = LD.World.state;
+        if (hud.dataset.region !== w.currentRegionId) hud.dataset.region = w.currentRegionId;
         document.getElementById('hudLevel').textContent = `LV ${p.level}`;
         document.getElementById('hudRegion').textContent = w.region ? w.region.name : '';
 
@@ -137,12 +139,10 @@ LD.UI = (() => {
     }
 
     function showMainMenu() {
-        closeModal();
         hud.classList.add('hidden');
         mainMenu.classList.remove('hidden');
-        LD.Engine.setMode('menu');
+        closeModal();
         LD.Audio.playMusic('menu');
-        document.getElementById('btnContinue').disabled = !LD.SaveSystem.hasAnySave();
     }
 
     function togglePanel(panelName) {
@@ -162,18 +162,31 @@ LD.UI = (() => {
         modalBackdrop.classList.remove('hidden');
         renderTabs(panelName);
         renderPanelBody(panelName);
+        if (!mainMenu.classList.contains('hidden')) {
+            if (mainMenu.contains(document.activeElement)) menuTrigger = document.activeElement;
+            mainMenu.inert = true;
+            modalBody.scrollTop = 0;
+            document.getElementById('btnCloseModal').focus();
+        }
     }
 
     function closeModal() {
         const cb = customOnClose;
+        if (activePanel === 'menu_quit') LD.Audio.playMusic('menu');
         customOnClose = null;
         activePanel = null;
         modalBackdrop.classList.add('hidden');
+        mainMenu.inert = false;
         if (!mainMenu.classList.contains('hidden')) {
+            const hasSave = LD.SaveSystem.hasAnySave();
+            document.getElementById('btnNewGame').hidden = hasSave;
+            document.getElementById('btnContinue').hidden = !hasSave;
             LD.Engine.setMode('menu');
+            menuTrigger?.focus();
         } else if (LD.Engine.state.mode === 'modal' || LD.Engine.state.mode === 'paused') {
             LD.Engine.setMode('playing');
         }
+        menuTrigger = null;
         if (cb) cb();
     }
 
@@ -210,14 +223,16 @@ LD.UI = (() => {
 
     function renderTabs(current) {
         modalTabs.innerHTML = '';
-        if (['credits', 'ending', 'death', 'menu_load', 'menu_settings'].includes(current)) {
+        const titles = {
+            credits: 'CREDITS', ending: 'LAST DAWN — EPILOGUE', death: 'FALLEN IN BATTLE',
+            menu_load: 'NEW GAME / LOAD GAME', menu_settings: 'SETTINGS', menu_help: 'HELP',
+            menu_achievements: 'ACHIEVEMENTS', menu_quit: 'SOLAR LABORATORY', menu_new: 'NEW GAME'
+        };
+        if (titles[current]) {
             const title = document.createElement('span');
             title.style.fontWeight = '700';
-            title.style.color = '#f5b942';
-            title.textContent = current === 'credits' ? 'CREDITS'
-                : (current === 'ending' ? 'LAST DAWN — EPILOGUE'
-                : (current === 'death' ? 'FALLEN IN BATTLE'
-                : (current === 'menu_load' ? 'LOAD GAME' : 'SETTINGS')));
+            title.style.color = 'var(--solar-gold)';
+            title.textContent = titles[current];
             modalTabs.appendChild(title);
             return;
         }
@@ -243,7 +258,9 @@ LD.UI = (() => {
             quests: ['Chronicle', 'Promises to keep. Secrets waiting in the ruins.', 'underground_kingdom'],
             hq: ['Headquarters', 'A refuge for every friend you bring home.', 'hq'],
             saveload: ['Waystones', 'Preserve your journey beneath the fading sun.', 'city_last_light'],
-            menu_load: ['Waystones', 'Choose a saved journey to continue.', 'city_last_light'],
+            menu_load: ['Waystones', 'Start a new journey or resume a saved game.', 'solar_lab'],
+            menu_achievements: ['Achievements', 'Progress across all saves on this device.', 'solar_lab'],
+            menu_help: ['Field guide', 'Repair the three lab systems, then use the terminal on the far right.', 'solar_lab'],
             settings: ['Settings', 'Tune the sound of your adventure. Review your controls.', 'solar_lab'],
             menu_settings: ['Settings', 'Tune the sound of your adventure. Review your controls.', 'solar_lab'],
             pause: ['A Moment of Rest', 'The world waits for your next step.', 'hq']
@@ -266,6 +283,29 @@ LD.UI = (() => {
         else if (panel === 'hq') renderHQ();
         else if (panel === 'saveload' || panel === 'menu_load') renderSaveLoad(panel === 'menu_load');
         else if (panel === 'settings' || panel === 'menu_settings') renderSettings();
+        else if (panel === 'menu_achievements') renderAchievements();
+        else if (panel === 'menu_help') renderHelp();
+        else if (panel === 'menu_new') {
+            modalBody.innerHTML = `
+                <div class="card">
+                    <h3>Start a new game?</h3>
+                    <p>This will replace the autosave. Your three manual save slots will stay intact.</p>
+                    <button class="btn btn-solar" id="btnConfirmNew">Start New Game</button>
+                    <button class="btn" id="btnCancelNew">Cancel</button>
+                </div>`;
+            document.getElementById('btnConfirmNew').onclick = LD.startNewGame;
+            document.getElementById('btnCancelNew').onclick = () => openPanel('menu_load');
+        }
+        else if (panel === 'menu_quit') {
+            LD.Audio.stopMusic();
+            modalBody.innerHTML = `
+                <div class="card">
+                    <h3>Laboratory offline</h3>
+                    <p>You can close this tab now. Your saved games will stay on this device.</p>
+                    <button class="btn btn-primary" id="btnReturnMenu">Return to Menu</button>
+                </div>`;
+            document.getElementById('btnReturnMenu').onclick = closeModal;
+        }
         else if (panel === 'pause') renderPause();
         else if (panel === 'credits') renderCredits();
     }
@@ -560,11 +600,52 @@ LD.UI = (() => {
         modalBody.appendChild(alliesCard);
     }
 
+    function renderAchievements() {
+        const saves = LD.SaveSystem.SLOTS.map(LD.SaveSystem.readSlot).filter(data => data && !data.corrupted);
+        const goals = [
+            ['Salvager', 'Open a chest.', s => s.world.openedChests?.length > 0],
+            ['Signal recovered', 'Read the laboratory telemetry log.', s => s.inventory.documents?.includes('doc_lab_warning')],
+            ['Systems online', 'Repair all three laboratory systems.', s => LD.REGIONS.solar_lab.mechanisms.every(m => s.world.flags?.[m.flag])],
+            ['Escape pod', 'Leave the solar laboratory.', s => s.quests?.completed?.includes('q_lab_escape')],
+            ['A second chance', 'Spare an enemy.', s => s.world.spares > 0],
+            ['Stronger together', 'Recruit a companion.', s => s.world.companions?.length > 0]
+        ];
+        for (const [name, description, earned] of goals) {
+            const row = document.createElement('div');
+            row.className = 'item-row';
+            row.innerHTML = `<div><b>${name}</b><div class="small-note">${description}</div></div>
+                ${saves.some(earned) ? '<strong>Unlocked</strong>' : '<span class="small-note">Locked</span>'}`;
+            modalBody.appendChild(row);
+        }
+    }
+
+    function renderHelp() {
+        modalBody.insertAdjacentHTML('beforeend', `
+            <div class="card">
+                <p>Continue starts your first journey or loads the most recent save. Use the three blue bars to choose a different save or start over.</p>
+                <p>Jump onto each platform and press E beside the console. Press Esc to pause or close a panel.</p>
+                <button class="btn btn-primary" id="btnHelpLoad">New Game / Load Game</button>
+                <button class="btn" id="btnCredits">Credits</button>
+                ${controlsGuide()}
+            </div>`);
+        document.getElementById('btnHelpLoad').onclick = () => openPanel('menu_load');
+        document.getElementById('btnCredits').onclick = () => openPanel('credits');
+    }
+
     function renderSaveLoad(isMenuLoad) {
-        const info = document.createElement('p');
-        info.className = 'small-note';
-        info.textContent = isMenuLoad ? 'Choose a saved adventure to resume:' : 'Save or load your journey across 3 manual slots or the latest autosave.';
-        modalBody.appendChild(info);
+        if (isMenuLoad) {
+            const start = document.createElement('button');
+            start.className = 'btn btn-solar';
+            start.id = 'btnStartOver';
+            start.textContent = 'New Game';
+            start.onclick = () => LD.SaveSystem.readSlot('autosave') ? openPanel('menu_new') : LD.startNewGame();
+            modalBody.appendChild(start);
+        } else {
+            const info = document.createElement('p');
+            info.className = 'small-note';
+            info.textContent = 'Save or load your journey across 3 manual slots or the latest autosave.';
+            modalBody.appendChild(info);
+        }
 
         for (const slotId of LD.SaveSystem.SLOTS) {
             const data = LD.SaveSystem.readSlot(slotId);
@@ -588,7 +669,7 @@ LD.UI = (() => {
             const sb = row.querySelector('[data-act="save"]');
             if (sb) sb.onclick = () => {
                 LD.UI.toast(LD.SaveSystem.save(slotId) ? `Saved to ${label}` : 'Save failed. Check browser storage space and permissions.');
-                renderSaveLoad(isMenuLoad);
+                renderPanelBody(activePanel);
             };
             const lb = row.querySelector('[data-act="load"]');
             if (lb) lb.onclick = () => {
@@ -598,7 +679,7 @@ LD.UI = (() => {
                 }
             };
             const db = row.querySelector('[data-act="del"]');
-            if (db) db.onclick = () => { LD.SaveSystem.removeSlot(slotId); renderSaveLoad(isMenuLoad); };
+            if (db) db.onclick = () => { LD.SaveSystem.removeSlot(slotId); renderPanelBody(activePanel); };
         }
     }
 
@@ -620,20 +701,7 @@ LD.UI = (() => {
                 <span>Mute All Audio</span>
                 <input id="chkMute" type="checkbox" ${s.muted ? 'checked' : ''} />
             </div>
-            <h4 style="margin-top:16px">Key Controls</h4>
-            <div class="stat-line"><span>Companions / Bestiary</span><span>O / N</span></div>
-            <div class="stat-line"><span>Pip Mend / Bzz-7 Scan</span><span>V / B</span></div>
-            <div class="stat-line"><span>Charge / Riposte / Resonant Edge</span><span>Hold K / Parry then J / Q then J</span></div>
-            <div class="stat-line"><span>Dawn Cleave combo</span><span>J, J, K (within 2 seconds)</span></div>
-            <div class="stat-line"><span>Move Left / Right</span><span>A / D (or Arrow Keys)</span></div>
-            <div class="stat-line"><span>Jump / Variable Jump</span><span>SPACE</span></div>
-            <div class="stat-line"><span>Dodge (Invulnerability)</span><span>SHIFT</span></div>
-            <div class="stat-line"><span>Light / Heavy / Special Attack</span><span>J / K / L</span></div>
-            <div class="stat-line"><span>Talk / ACT / Spare Enemy or Boss</span><span>T</span></div>
-            <div class="stat-line"><span>Block & Timed Parry</span><span>F</span></div>
-            <div class="stat-line"><span>Solar Resonator / Select (1-6)</span><span>Q / 1-6</span></div>
-            <div class="stat-line"><span>Interact / Quick Potion / Switch Weapon</span><span>E / H / R</span></div>
-            <div class="stat-line"><span>Inventory / Gear / Map / Quests</span><span>I / C / M / TAB</span></div>
+            ${controlsGuide()}
         `;
         modalBody.appendChild(card);
 
@@ -647,6 +715,24 @@ LD.UI = (() => {
         document.getElementById('rngMusic').oninput = updateAudio;
         document.getElementById('rngSfx').oninput = updateAudio;
         document.getElementById('chkMute').onchange = updateAudio;
+    }
+
+    function controlsGuide() {
+        return `
+            <h4 style="margin-top:16px">Key Controls</h4>
+            <div class="stat-line"><span>Move Left / Right</span><span>A / D (or Arrow Keys)</span></div>
+            <div class="stat-line"><span>Jump / Variable Jump</span><span>SPACE</span></div>
+            <div class="stat-line"><span>Interact / Quick Potion / Switch Weapon</span><span>E / H / R</span></div>
+            <div class="stat-line"><span>Dodge (Invulnerability)</span><span>SHIFT</span></div>
+            <div class="stat-line"><span>Light / Heavy / Special Attack</span><span>J / K / L</span></div>
+            <div class="stat-line"><span>Talk / ACT / Spare Enemy or Boss</span><span>T</span></div>
+            <div class="stat-line"><span>Block & Timed Parry</span><span>F</span></div>
+            <div class="stat-line"><span>Solar Resonator / Select (1-6)</span><span>Q / 1-6</span></div>
+            <div class="stat-line"><span>Inventory / Gear / Map / Quests</span><span>I / C / M / TAB</span></div>
+            <div class="stat-line"><span>Companions / Bestiary</span><span>O / N</span></div>
+            <div class="stat-line"><span>Pip Mend / Bzz-7 Scan</span><span>V / B</span></div>
+            <div class="stat-line"><span>Charge / Riposte / Resonant Edge</span><span>Hold K / Parry then J / Q then J</span></div>
+            <div class="stat-line"><span>Dawn Cleave combo</span><span>J, J, K (within 2 seconds)</span></div>`;
     }
 
     function renderPause() {
@@ -671,7 +757,7 @@ LD.UI = (() => {
                 <h3>LAST DAWN</h3>
                 <p>An original atmospheric 2D Action RPG built entirely with HTML5 Canvas, CSS3, ES6+ JavaScript, Web Audio API, and localStorage.</p>
                 <p class="small-note">Animated pixel-art characters, illustrated pixel landscapes, an adaptive synthesized soundtrack, Headquarters restoration, 7 weapon classes, 6 Solar Resonator powers and multi-phase bosses with relationship outcomes.</p>
-                <p class="small-note">Artwork generated with ImageGen. Interface font: VT323 by Peter Hull, licensed under the SIL Open Font License.</p>
+                <p class="small-note">Solar Laboratory menu and background supplied for LAST DAWN. Additional artwork generated with ImageGen. Interface font by Peter Hull (VT323, SIL Open Font License).</p>
             </div>
         `;
     }

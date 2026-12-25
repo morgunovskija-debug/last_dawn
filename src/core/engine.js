@@ -3,6 +3,7 @@ window.LD = window.LD || {};
 LD.Engine = (() => {
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
+    const mainMenu = document.getElementById('mainMenu');
 
     const state = {
         mode: 'menu', // menu | playing | paused | dialogue | modal | ending
@@ -57,6 +58,11 @@ LD.Engine = (() => {
 
     function setupEvents() {
         window.addEventListener('keydown', (e) => {
+            // Leave Tab, Space, Enter and slider keys to the native menu controls.
+            if (!mainMenu.classList.contains('hidden')) {
+                if (state.mode === 'modal' && e.code === bindings.pause) LD.UI.closeModal();
+                return;
+            }
             if (BLOCK_SCROLL_CODES.has(e.code)) e.preventDefault();
             if (state.keys[e.code] || e.repeat) return;
             state.justPressed[e.code] = true;
@@ -90,9 +96,9 @@ LD.Engine = (() => {
     function resize() {
         const w = window.innerWidth;
         const h = window.innerHeight;
-        // Maintain logical 1280x720 aspect or responsive width with crisp scaling
+        // Match the display aspect ratio so the scene and actors aren't squeezed in portrait.
         const targetH = 720;
-        const targetW = Math.max(960, Math.round(targetH * (w / Math.max(1, h))));
+        const targetW = Math.max(1, Math.round(targetH * (w / Math.max(1, h))));
         canvas.width = targetW;
         canvas.height = targetH;
         state.camera.w = targetW;
@@ -102,10 +108,6 @@ LD.Engine = (() => {
 
     function handleGlobalShortcuts(code) {
         if (LD.Player.dead) return;
-        if ((state.mode === 'modal' || state.mode === 'paused') && !document.getElementById('mainMenu').classList.contains('hidden')) {
-            if (code === bindings.pause) LD.UI.closeModal();
-            return;
-        }
         if (state.mode === 'menu' || state.mode === 'ending') return;
 
         if (code === bindings.pause) {
@@ -342,14 +344,10 @@ LD.Engine = (() => {
     }
 
     function render() {
+        if (!mainMenu.classList.contains('hidden')) return;
         const w = canvas.width;
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
-
-        if (state.mode === 'menu') {
-            LD.World.renderMenuSky(ctx, w, h);
-            return;
-        }
 
         const sx = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeMag * 2 : 0;
         const sy = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeMag * 2 : 0;
@@ -358,7 +356,11 @@ LD.Engine = (() => {
         LD.Weather.render(ctx, state.camera, w, h);
 
         ctx.save();
-        ctx.translate(Math.round(-state.camera.x + sx), Math.round(-state.camera.y + sy));
+        // Align all actors and effects to the illustrated floor without changing physics or saves.
+        const region = LD.World.region;
+        const floorOffset = region?.backgroundGroundY && LD.Art.images[LD.Art.backgroundId(region.id)]
+            ? region.backgroundGroundY - region.groundY : 0;
+        ctx.translate(Math.round(-state.camera.x + sx), Math.round(-state.camera.y + sy + floorOffset));
 
         LD.World.renderWorld(ctx, state.camera);
         LD.Enemies.render(ctx);

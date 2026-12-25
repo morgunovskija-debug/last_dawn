@@ -14,38 +14,20 @@
 
         <!-- Main Menu Overlay -->
         <div id="mainMenu" class="overlay menu-overlay">
-            <div class="menu-backdrop" aria-hidden="true"></div>
-            <div class="menu-embers" aria-hidden="true"></div>
-            <div class="menu-console">
-            <div class="menu-panel">
-                <div class="title-emblem">
-                    <p class="menu-eyebrow"><span></span> Solar research facility</p>
-                    <h1 class="game-title">SOLAR <span>LABORATORY</span></h1>
-                    <p class="game-subtitle">LAST DAWN / Echoes of a Dying Star</p>
-                    <div class="menu-divider" aria-hidden="true"><span>✦</span></div>
+            <nav class="menu-console" aria-label="Solar Laboratory main menu">
+                <div class="menu-buttons">
+                    <h1>Solar Laboratory</h1>
+                    <button id="btnNewGame" class="menu-play" title="Start a new game">Continue</button>
+                    <button id="btnContinue" class="menu-play" title="Resume the latest save" hidden>Continue</button>
+                    <button id="btnSettings" data-panel="menu_settings">Settings</button>
+                    <button id="btnAchievements" data-panel="menu_achievements">Achievements</button>
+                    <button id="btnHelp" data-panel="menu_help">Help</button>
+                    <button id="btnQuit" data-panel="menu_quit">Quit</button>
                 </div>
-                <nav class="menu-buttons" aria-label="Main menu">
-                    <button id="btnContinue" class="btn btn-primary" disabled><span class="menu-button-mark" aria-hidden="true">◇</span><span>Continue</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
-                    <button id="btnNewGame" class="btn btn-solar"><span class="menu-button-mark" aria-hidden="true">◆</span><span>New Game</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
-                    <button id="btnLoadGame" class="btn"><span class="menu-button-mark" aria-hidden="true">◇</span><span>Load Game</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
-                    <button id="btnSettings" class="btn"><span class="menu-button-mark" aria-hidden="true">◇</span><span>Settings</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
-                    <button id="btnCredits" class="btn"><span class="menu-button-mark" aria-hidden="true">◇</span><span>Credits</span><span class="menu-button-arrow" aria-hidden="true">→</span></button>
-                </nav>
-                <p class="menu-hint"><kbd>A / D</kbd> Move <span>·</span> <kbd>Space</kbd> Jump <span>·</span> <kbd>E</kbd> Interact</p>
-            </div>
-            <aside class="menu-showcase" aria-label="Solar laboratory status">
-                <div class="menu-showcase-art" aria-hidden="true">
-                    <div class="menu-moon"></div>
-                    <div class="menu-solar-array"><span></span></div>
+                <div class="menu-display">
+                    <button id="btnLoadGame" data-panel="menu_load" title="New Game / Load Game">New Game / Load Game</button>
                 </div>
-                <div class="menu-system-readout">
-                    <div><strong>SOLAR LABORATORY v1.0</strong><span>// RESEARCH FACILITY</span></div>
-                    <div class="menu-status-graph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-                    <p>// STATUS: <b>OFFLINE</b></p>
-                </div>
-            </aside>
-            </div>
-            <footer class="menu-footer"><span>THE LAST LIGHT IS YOURS TO KEEP.</span><span>LAST DAWN <i aria-hidden="true">/</i> ECHOES OF A DYING STAR</span></footer>
+            </nav>
         </div>
 
         <!-- Gameplay HUD -->
@@ -162,6 +144,7 @@
     <script src="src/systems/items.js"></script>
     <script src="src/systems/crafting.js"></script>
     <script src="src/systems/inventory.js"></script>
+    <script src="src/systems/artifacts.js"></script>
     <script src="src/systems/puzzles.js"></script>
     <script src="src/systems/cutscene.js"></script>
     <script src="src/systems/quests.js"></script>

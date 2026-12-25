@@ -28,32 +28,108 @@ button, .card, .item-row, .boss-hud, .boss-bar, .stat-bar, .level-pill,
 .toast-item, .interact-prompt, .puzzle-tile, .puzzle-canvas, .act-header,
 .cutscene-card, .act-portrait, input, select { border-radius: 0 !important; }
 
-/* Title screen: live, keyboard-accessible buttons over generated scenery. */
-.menu-overlay { background-position: center; }
-.menu-backdrop { background: linear-gradient(90deg, #080f2099, #080f2022 48%, transparent 68%); }
-.menu-panel { width: min(450px, 43vw); margin-left: clamp(32px, 7vw, 140px); }
-.menu-eyebrow { font-size: 15px; letter-spacing: 0.14em; color: #96bdcf; margin-bottom: 18px; }
-.menu-eyebrow > span { height: 4px; width: 24px; background: #54b8ce; box-shadow: 4px 4px #1b3c57; }
-.game-title { font-family: var(--pixel-font); font-size: clamp(84px, 8vw, 136px); font-weight: 400; line-height: 0.79; letter-spacing: 0.025em; color: #fff0bd; text-shadow: 4px 4px #75452b, 8px 8px #080e20; }
-.game-title > span { color: #ffcb62; letter-spacing: 0.025em; }
-.game-subtitle { color: #92bfd0; font-size: 16px; letter-spacing: 0.12em; margin-top: 22px; }
-.menu-divider { margin: 22px 0 16px; width: 320px; color: #ffcc6a; }
-.menu-divider::before, .menu-divider::after { height: 2px; background: #806235; box-shadow: 0 2px #171c2b; }
-.menu-buttons { width: 320px; gap: 10px; }
-.menu-buttons .btn {
-    border: 2px solid #826237;
-    border-top-color: #d6a854;
-    background: #101a30ed;
-    box-shadow: inset 3px 3px #25304a, inset -3px -3px #080e20, 4px 4px #050b18;
-    padding: 8px 16px; min-height: 44px; font-size: 23px; letter-spacing: 0.03em; color: #eadfc1;
+/* Both halves and the button sprites share coordinates in the 1280 x 720 artwork. */
+.menu-overlay {
+    overflow: auto;
+    background: linear-gradient(#060518cc, #060518cc), url('../../assets/art/pixel-bg-lab.png') center / cover;
 }
-.menu-buttons .btn-solar { border-color: #edb64d; background: #573c2a; color: #ffe8a6; }
-.menu-buttons .btn:hover:not(:disabled), .menu-buttons .btn:focus-visible { background: #2b3447; border-color: #ffd77c; transform: translateX(4px); outline: 2px solid #151f35; outline-offset: 2px; }
-.menu-buttons .btn:disabled { opacity: 0.55; }
-.menu-button-mark { color: #f6c762; font-size: 16px; }
-.menu-hint { font-size: 15px; color: #c5d2dc; letter-spacing: 0; margin-top: 22px; }
-.menu-footer { font-size: 13px; color: #a7becd; letter-spacing: 0.1em; }
-.menu-embers { background-image: repeating-linear-gradient(0deg, transparent 0 118px, #ffce6a99 118px 121px, transparent 121px 240px); mask-image: repeating-linear-gradient(90deg, transparent 0 177px, #000 177px 180px, transparent 180px 300px); animation-timing-function: steps(40); opacity: 0.5; }
+.menu-console {
+    --unit: min(100vw / 1280, 100dvh / 720);
+    --art: url('../../assets/art/pixel-main-menu.png');
+    display: flex;
+    flex: none;
+    margin: auto;
+    background: #090821;
+    box-shadow: 0 0 40px #040310;
+}
+.menu-buttons, .menu-display {
+    --x: 0;
+    --y: 0;
+    position: relative;
+    width: calc(640 * var(--unit));
+    height: calc(720 * var(--unit));
+}
+.menu-display { --x: 640; }
+.menu-buttons, .menu-display, .menu-console :is(h1, button)::after {
+    background: var(--art) no-repeat;
+    background-size: calc(1280 * var(--unit)) calc(720 * var(--unit));
+    background-position: calc(-1 * var(--x) * var(--unit)) calc(-1 * var(--y) * var(--unit));
+}
+.menu-console :is(h1, button) {
+    --left: 140;
+    --width: 470;
+    --height: 68;
+    position: absolute;
+    left: calc((var(--left) - var(--x)) * var(--unit));
+    top: calc((var(--top) - var(--y)) * var(--unit));
+    width: calc(var(--width) * var(--unit));
+    height: calc(var(--height) * var(--unit));
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: #a1eaff;
+    font: calc(40 * var(--unit))/1 var(--pixel-font);
+    text-transform: uppercase;
+}
+/* Native labels remain available to screen readers and if the texture fails. */
+.menu-console :is(h1, button)::after {
+    --x: var(--left);
+    --y: var(--top);
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.menu-console h1 { --top: 92; --width: 492; --height: 122; }
+.menu-console button { cursor: pointer; }
+.menu-console .menu-play { --top: 254; --height: 74; }
+#btnSettings { --top: 341; }
+#btnAchievements { --top: 418; }
+#btnHelp { --top: 494; }
+#btnQuit { --top: 568; }
+#btnLoadGame {
+    --left: 1078;
+    --top: 94;
+    --width: 94;
+    --height: 64;
+    font-size: calc(16 * var(--unit));
+}
+.menu-console button:focus-visible { outline: 2px solid transparent; }
+.menu-buttons button::after {
+    --x: calc(var(--left) - 3);
+    --y: calc(var(--top) - 2);
+    inset: calc(-2 * var(--unit)) calc(-3 * var(--unit));
+    clip-path: polygon(4% 0, 96% 0, 100% 22%, 100% 78%, 96% 100%, 4% 100%, 0 78%, 0 22%);
+}
+.menu-buttons button:not(.menu-play):focus::after {
+    filter: hue-rotate(-36deg) saturate(0.8) brightness(2.58);
+}
+.menu-buttons button:not(.menu-play):focus {
+    filter: drop-shadow(0 0 calc(10 * var(--unit)) #227affc0);
+}
+.menu-console:has(button:not(.menu-play):focus) .menu-play::after {
+    filter: grayscale(1) brightness(0.38) sepia(1) hue-rotate(202deg) saturate(4);
+}
+#btnLoadGame:focus { outline: 2px solid #8bfaff; }
+#btnLoadGame:focus::after { filter: brightness(1.5); }
+.menu-console button:active { filter: brightness(1.4); }
+
+/* On tall screens stack the two console faces at a readable scale. */
+@media (max-aspect-ratio: 1/1) {
+    .menu-console {
+        --unit: min(96vw / 536, 96dvh / 1160);
+        flex-direction: column;
+        outline: 3px solid #4b478d;
+    }
+    .menu-buttons, .menu-display {
+        --x: 104;
+        --y: 82;
+        width: calc(536 * var(--unit));
+        height: calc(580 * var(--unit));
+    }
+    .menu-display { --x: 640; }
+}
 
 /* Generated nine-slice frame is shared by every overlay and dialogue. */
 .modal-backdrop { background: #050b1bba; backdrop-filter: none; }
@@ -109,6 +185,42 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 input[type='range'] { accent-color: #e5ad4e; max-width: 48%; }
 input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 
+/* Console panels share the title screen palette. */
+#mainMenu:not(.hidden) ~ .modal-backdrop .modal-window {
+    --solar-gold: #98efff;
+    width: min(800px, 96vw);
+    background: #0d0c27;
+    color: #d2ceff;
+    border: 4px solid #514d9e;
+    box-shadow: 0 0 0 5px #08071b, 0 0 30px #3c35ae80;
+}
+#mainMenu:not(.hidden) ~ .modal-backdrop .modal-header {
+    background: #19173b;
+    border-color: #49458a;
+    padding: 10px 16px;
+}
+#mainMenu:not(.hidden) ~ .modal-backdrop :is(.card, .item-row) {
+    background: #151336;
+    border-color: #3d397a;
+    box-shadow: none;
+}
+#mainMenu:not(.hidden) ~ .modal-backdrop .btn:not(.btn-danger) {
+    background: #211f50;
+    border-color: #6863bb;
+    color: #a7f4ff;
+    box-shadow: none;
+    margin: 4px 0;
+}
+#mainMenu:not(.hidden) ~ .modal-backdrop .btn:not(.btn-danger):hover {
+    background: #102665;
+    border-color: #7deaff;
+}
+#mainMenu:not(.hidden) ~ .modal-backdrop :is(.panel-masthead h2, .item-row strong) { color: #8defff; }
+#mainMenu:not(.hidden) ~ .modal-backdrop .stat-line { gap: 16px; }
+#mainMenu:not(.hidden) ~ .modal-backdrop .stat-line > span:last-child { text-align: right; color: #8defff; }
+[data-panel='menu_load'] .item-row { flex-wrap: wrap; }
+#btnStartOver { margin-bottom: 12px !important; }
+
 /* HUD and combat communication. */
 .hud-top-left, .corruption-widget, .slot-box, .boss-hud {
     background: #0e172bee;
@@ -147,6 +259,28 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 .toast-item { background: #101b31f5; border: 2px solid #536682; border-left: 4px solid #ffc566; font-size: 17px; box-shadow: 3px 3px #050b18; }
 .interact-prompt { background: #101b31; border: 2px solid #ffc566; font-size: 19px; box-shadow: 3px 3px #050b18; }
 
+/* Leave the laboratory wall sign and walking surface visible. */
+@media (min-width: 901px) {
+    .hud[data-region='solar_lab'] .hud-top-left {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        top: 14px;
+        padding: 4px 10px;
+        width: auto;
+    }
+    .hud[data-region='solar_lab'] .player-badge { margin: 0; width: 190px; }
+    .hud[data-region='solar_lab'] .bars-stack { display: grid; grid-template-columns: repeat(2, 138px); gap: 4px 14px; }
+    .hud[data-region='solar_lab'] .xp-row { padding: 0; border: 0; }
+    .hud[data-region='solar_lab'] .hud-bottom { bottom: 12px; }
+}
+@media (max-height: 670px) {
+    .hud[data-region='solar_lab'] .controls-mini { display: none; }
+    .hud[data-region='solar_lab'] .hud-bottom { bottom: 4px; }
+    .hud[data-region='solar_lab'] .slot-box { min-height: 0; padding-block: 1px; }
+    .hud[data-region='solar_lab'] .slot-box canvas { width: 32px; height: 32px; }
+}
+
 /* Dialogue, mercy, puzzles and cutscenes use the same visual vocabulary. */
 .dialogue-box { max-height: 88vh; }
 .dialogue-content { padding: 18px 24px; }
@@ -178,20 +312,9 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
 
 @media (max-width: 900px) {
     .hud-btn { font-size: 14px; gap: 3px; }
-    .menu-panel { width: 45vw; margin-left: 5vw; }
-    .game-title { font-size: 94px; }
     .slot-label { font-size: 15px; }
 }
 @media (max-width: 640px) {
-    .menu-overlay { background-position: 65% center; }
-    .menu-backdrop { background: #071023a8; }
-    .menu-panel { width: calc(100% - 48px); margin: 30px 24px 68px; }
-    .menu-eyebrow { font-size: 12px; }
-    .game-title { font-size: 90px; }
-    .game-subtitle { font-size: 14px; }
-    .menu-buttons { width: min(310px, 100%); gap: 8px; }
-    .menu-hint { font-size: 14px; }
-    .menu-footer { font-size: 11px; left: 24px; right: 24px; }
     .modal-window, .dialogue-box, .cutscene-card { border-width: 12px; border-image-width: 12px; }
     .modal-window { max-height: 95vh; width: 96vw; }
     .modal-body { padding: 10px; }
@@ -231,18 +354,8 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
     .puzzle-tile { max-width: 100%; }
     .seq-grid, .bal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }
-@media (max-height: 700px) and (min-width: 641px) {
-    .menu-panel { margin-top: 22px; margin-bottom: 50px; }
-    .game-title { font-size: 84px; }
-    .menu-eyebrow { margin-bottom: 12px; }
-    .game-subtitle { margin-top: 16px; }
-    .menu-divider { margin: 14px 0; }
-    .menu-buttons { gap: 7px; }
-    .menu-buttons .btn { min-height: 39px; padding: 5px 14px; }
-    .menu-hint { margin-top: 16px; }
-}
 @media (prefers-reduced-motion: reduce) {
-    .menu-panel, .menu-embers, .dialogue-box { animation: none; }
+    .dialogue-box { animation: none; }
     *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
 
@@ -315,261 +428,4 @@ input[type='checkbox'] { accent-color: #e5ad4e; width: 20px; height: 20px; }
     .bal-btn { min-height: 148px; padding: 10px 6px; }
     .bal-grid { gap: 10px; }
     .seq-btn { padding: 10px; font-size: 17px; }
-}
-
-/* Solar laboratory console title screen, based on the abandoned facility reference. */
-.menu-overlay {
-    justify-content: center;
-    align-items: center;
-    padding: 30px 28px 54px;
-    background-color: #09091c;
-    background-image: linear-gradient(90deg, #08091dcc, #10102b66 65%, #07091caa), url('../../assets/art/pixel-main-menu.png');
-    background-position: center;
-    background-size: cover;
-}
-.menu-overlay::before {
-    content: '';
-    position: absolute;
-    inset: 20px;
-    border: 3px solid #454083;
-    box-shadow: inset 0 0 0 4px #10102a, 0 0 0 4px #090a1d, 0 0 28px #6358c255;
-    pointer-events: none;
-}
-.menu-overlay::after {
-    content: '';
-    position: absolute;
-    z-index: 0;
-    inset: 30px 2.2vw;
-    pointer-events: none;
-    opacity: 0.72;
-    background:
-        radial-gradient(ellipse, #49785a 0 5px, transparent 6px) 2% 8% / 24px 34px repeat-y,
-        radial-gradient(ellipse, #49785a 0 5px, transparent 6px) 98% 17% / 24px 34px repeat-y,
-        repeating-linear-gradient(180deg, transparent 0 19px, #2c543c 20px 25px, transparent 26px 41px);
-    mask-image: linear-gradient(90deg, #000 0, #000 3%, transparent 8%, transparent 92%, #000 97%, #000 100%);
-}
-.menu-console {
-    position: relative;
-    z-index: 1;
-    width: min(1190px, 100%);
-    min-height: min(610px, 84vh);
-    display: grid;
-    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
-    align-items: center;
-    gap: clamp(24px, 4vw, 58px);
-    padding: clamp(20px, 2vw, 26px);
-    background: linear-gradient(135deg, #11102beF, #0c0c25f2 70%, #141035f5);
-    border: 6px solid #514a9b;
-    outline: 4px solid #15132f;
-    box-shadow: inset 0 0 0 4px #24204d, inset 0 0 0 7px #0b0b21, 7px 8px #030411cc, 0 0 32px #7564e322;
-}
-.menu-panel {
-    width: auto;
-    margin: 0;
-    padding: 0;
-    animation: revealMenu 0.7s ease-out both;
-}
-.menu-eyebrow {
-    color: #8582d3;
-    font-size: 19px;
-    letter-spacing: 0.08em;
-    margin-bottom: 12px;
-}
-.menu-eyebrow > span {
-    width: auto;
-    height: auto;
-    background: none;
-    box-shadow: none;
-}
-.menu-eyebrow > span::before {
-    content: '*';
-    color: #8279e5;
-    font: 54px/0.8 var(--pixel-font);
-}
-.game-title {
-    color: #837ce2;
-    font-size: clamp(58px, 5.2vw, 82px);
-    line-height: 0.8;
-    letter-spacing: 0.015em;
-    text-shadow: 3px 3px #282359, 6px 6px #080816;
-}
-.game-title > span { color: #8e87f0; }
-.game-subtitle {
-    margin-top: 15px;
-    color: #6d6aa9;
-    font-size: 16px;
-    letter-spacing: 0.06em;
-}
-.menu-divider {
-    width: 100%;
-    margin: 16px 0 12px;
-    color: #7772cb;
-}
-.menu-divider::before, .menu-divider::after {
-    height: 2px;
-    background: #45417f;
-    box-shadow: 0 2px #0b0b20;
-}
-.menu-buttons {
-    width: 100%;
-    gap: 9px;
-}
-.menu-buttons .btn {
-    min-height: 52px;
-    padding: 7px 14px;
-    border: 3px solid #49448f;
-    color: #8e89e4;
-    background: #100f2ceF;
-    box-shadow: inset 3px 3px #211f52, inset -3px -3px #080819, 4px 4px #050512;
-    font-size: 25px;
-    letter-spacing: 0.02em;
-}
-.menu-buttons .btn-solar {
-    color: #d7faff;
-    border-color: #52d9ff;
-    background: #112d59;
-    box-shadow: inset 3px 3px #2c75b5, inset -3px -3px #0a1735, 0 0 14px #39bcff77, 4px 4px #050512;
-}
-.menu-buttons .btn:hover:not(:disabled), .menu-buttons .btn:focus-visible {
-    color: #e4fbff;
-    border-color: #66e4ff;
-    background: #172958;
-    outline: 2px solid #17143b;
-    outline-offset: 2px;
-    transform: translateX(3px);
-}
-.menu-buttons .btn:disabled { opacity: 0.62; }
-.menu-button-mark { color: #81a8ff; font-size: 0; min-width: 24px; text-align: center; }
-.menu-button-mark::before { font-size: 25px; }
-#btnContinue .menu-button-mark::before { content: '>'; }
-#btnNewGame .menu-button-mark::before { content: '*'; }
-#btnLoadGame .menu-button-mark::before { content: '+'; }
-#btnSettings .menu-button-mark::before { content: 'o'; }
-#btnCredits .menu-button-mark::before { content: '?'; }
-.menu-button-arrow { color: #62ddff; }
-.menu-hint {
-    margin: 15px 0 0;
-    color: #777aa8;
-    font-size: 15px;
-}
-.menu-hint kbd { color: #aaa9e7; }
-.menu-hint > span { color: #494579; }
-.menu-showcase {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-.menu-showcase-art {
-    position: relative;
-    min-height: 350px;
-    overflow: hidden;
-    border: 10px solid #34326f;
-    outline: 3px solid #7770d1;
-    background: linear-gradient(140deg, #120f37aa, #13113b33 58%, #09091ecc), url('../../assets/art/pixel-bg-lab.png') center 38% / cover;
-    box-shadow: inset 0 0 0 3px #100f2c, 5px 5px #050511;
-}
-.menu-showcase-art::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(0deg, #0c0b25bb, transparent 45%), linear-gradient(90deg, #13103955, #20205a22);
-}
-.menu-showcase-art::after {
-    content: '';
-    position: absolute;
-    inset: 10px;
-    border: 2px solid #6762bd88;
-    pointer-events: none;
-}
-.menu-moon {
-    position: absolute;
-    z-index: 1;
-    top: 11%;
-    left: 18%;
-    width: clamp(74px, 8vw, 116px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(circle at 34% 30%, #a48df3, #6754bd 68%, #473a94);
-    box-shadow: 0 0 35px #8468e588, inset -12px -8px #40388777;
-    image-rendering: pixelated;
-}
-.menu-solar-array {
-    position: absolute;
-    z-index: 2;
-    left: 27%;
-    bottom: 20%;
-    width: 58%;
-    height: 34%;
-    transform: rotate(-15deg) skewX(-8deg);
-    border: 4px solid #9286ff;
-    background-color: #111848;
-    background-image: repeating-linear-gradient(90deg, transparent 0 28px, #6f82df 28px 30px), repeating-linear-gradient(0deg, transparent 0 22px, #6f82df 22px 24px), linear-gradient(135deg, #242c76, #10143e);
-    background-size: 30px 24px, 30px 24px, 100% 100%;
-    box-shadow: 4px 5px #08091d, 0 0 14px #717bff55;
-}
-.menu-solar-array::before {
-    content: '';
-    position: absolute;
-    left: 42%;
-    top: 100%;
-    width: 18px;
-    height: 50px;
-    background: #282753;
-    border: 3px solid #6762a9;
-    transform: skewX(8deg) rotate(15deg);
-    transform-origin: top;
-}
-.menu-solar-array > span {
-    position: absolute;
-    left: 16%;
-    top: 100%;
-    width: 74%;
-    height: 8px;
-    background: #282753;
-    border: 2px solid #6762a9;
-}
-.menu-system-readout {
-    min-height: 84px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px 16px;
-    padding: 12px 16px;
-    border: 3px solid #39346f;
-    background: #0e0d29eF;
-    box-shadow: inset 0 0 0 2px #1e1b4a, 4px 4px #050511;
-    color: #6867ae;
-    font-size: 17px;
-}
-.menu-system-readout strong, .menu-system-readout span { display: block; }
-.menu-system-readout strong { color: #8983da; font-size: 21px; font-weight: 400; }
-.menu-system-readout p { grid-column: 1; margin: 0; }
-.menu-system-readout b { color: #d94d70; font-weight: 400; }
-.menu-status-graph { height: 34px; display: flex; align-items: end; gap: 4px; }
-.menu-status-graph i { width: 8px; height: 12px; background: #49458a; }
-.menu-status-graph i:nth-child(2) { height: 19px; }
-.menu-status-graph i:nth-child(3) { height: 27px; }
-.menu-status-graph i:nth-child(4) { height: 20px; }
-.menu-status-graph i:nth-child(5) { height: 30px; background: #46c9ff; }
-.menu-footer {
-    z-index: 1;
-    left: clamp(34px, 5vw, 72px);
-    right: clamp(34px, 5vw, 72px);
-    bottom: 12px;
-    color: #75739e;
-    font-size: 13px;
-}
-
-@media (max-width: 760px) {
-    .menu-overlay { align-items: flex-start; overflow-y: auto; padding: 20px 14px 48px; }
-    .menu-overlay::before { inset: 8px; }
-    .menu-console { width: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px; }
-    .game-title { font-size: clamp(48px, 11vw, 74px); }
-    .menu-showcase { gap: 12px; }
-    .menu-showcase-art { min-height: 210px; }
-    .menu-moon { width: 68px; }
-    .menu-system-readout { font-size: 14px; }
-    .menu-system-readout strong { font-size: 18px; }
-    .menu-footer { position: relative; left: auto; right: auto; bottom: auto; width: min(100%, 620px); margin: 12px 0 0; flex-wrap: wrap; font-size: 11px; }
 }

@@ -19,6 +19,7 @@ LD.REGIONS = {
         width: 1950,
         height: 660,
         groundY: 500,
+        backgroundGroundY: 580,
         palette: { skyTop: '#100f2a', skyBot: '#211b45', sun: '#8776e3', ground: '#19182f', trim: '#6861b8', accent: '#9b8cff' },
         music: 'solar_lab',
         isSafe: true,

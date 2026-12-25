@@ -585,20 +585,18 @@ LD.World = (() => {
         LD.UI.setInteractPrompt(state.nearbyInteractable ? state.nearbyInteractable.label : null);
     }
 
-    function renderMenuSky(ctx, w, h) {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, '#0f172a');
-        g.addColorStop(1, '#3b1c2d');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(w * 0.5 - 48, h * 0.25 - 48, 96, 96);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(w * 0.5 - 32, h * 0.25 - 32, 64, 64);
-    }
-
     function renderBackground(ctx, cam, w, h) {
+        // Fit the room around its floor line, panning with the camera on narrow screens.
+        const backdrop = LD.Art.images[LD.Art.backgroundId(state.currentRegionId)];
+        if (state.region?.backgroundGroundY && backdrop) {
+            const drawW = Math.max(w, Math.round(h * backdrop.width / backdrop.height));
+            const drawH = Math.round(drawW * backdrop.height / backdrop.width);
+            const y = Math.round((h - drawH) * state.region.backgroundGroundY / backdrop.height);
+            const progress = Math.max(0, Math.min(1, cam.x / Math.max(1, state.region.width - cam.w)));
+            ctx.drawImage(backdrop, Math.round((w - drawW) * progress), y, drawW, drawH);
+            return;
+        }
+
         const pal = state.region ? state.region.palette : LD.REGIONS.forgotten_lands.palette;
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0, pal.skyTop);
@@ -606,7 +604,6 @@ LD.World = (() => {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
 
-        const backdrop = LD.Art.images[LD.Art.backgroundId(state.currentRegionId)];
         if (backdrop) {
             // Cache a 640px pixel buffer; scale with nearest-neighbor sampling.
             const scenery = LD.Art.frame(LD.Art.backgroundId(state.currentRegionId), 1, 1, 0, 0, 640, 360);
@@ -616,10 +613,6 @@ LD.World = (() => {
             const x = Math.round(-(drawW - w) * progress);
             const y = Math.round(-(drawH - h) * 0.25 - cam.y * 0.035);
             ctx.drawImage(scenery, x, y, drawW, drawH);
-            if (state.currentRegionId === 'solar_lab') {
-                ctx.fillStyle = 'rgba(34, 22, 83, 0.28)';
-                ctx.fillRect(0, 0, w, h);
-            }
             const time = state.stormTimer;
             ctx.save();
             for (let i = 0; i < 18; i++) {
@@ -693,6 +686,24 @@ LD.World = (() => {
         // Platforms & Colorful Pixel Tile Courses
         for (const pl of reg.platforms) {
             if (pl.x + pl.w < cam.x - 40 || pl.x > cam.x + cam.w + 40) continue;
+            if (reg.id === 'solar_lab' && LD.Art.images.bg_lab) {
+                // The painted floor is solid. Only the playable catwalks need a sprite.
+                if (pl.y === reg.groundY) continue;
+                ctx.fillStyle = '#08091e';
+                ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+                ctx.fillStyle = '#353361';
+                ctx.fillRect(pl.x + 3, pl.y + 3, pl.w - 6, pl.h - 6);
+                ctx.fillStyle = '#817ad1';
+                ctx.fillRect(pl.x, pl.y, pl.w, 3);
+                ctx.fillStyle = '#161635';
+                for (let x = pl.x + 34; x < pl.x + pl.w - 22; x += 28) {
+                    ctx.fillRect(x, pl.y + 3, 3, pl.h - 6);
+                }
+                ctx.fillStyle = '#79ddff';
+                ctx.fillRect(pl.x + 6, pl.y + 6, 18, 3);
+                ctx.fillRect(pl.x + pl.w - 24, pl.y + 6, 18, 3);
+                continue;
+            }
             ctx.fillStyle = pl.icy ? '#1e3a5f' : reg.palette.ground;
             ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
             ctx.fillStyle = pl.icy ? '#e0f2fe' : reg.palette.trim;
@@ -782,160 +793,6 @@ LD.World = (() => {
             ctx.closePath();
             ctx.fill();
         }
-
-        // Lab decorations
-        if (reg.id === 'solar_lab') {
-            ctx.save();
-            for (let lx = 260; lx < 1650; lx += 320) {
-                ctx.fillStyle = '#0f172a';
-                ctx.fillRect(lx, 380, 44, 120);
-                ctx.fillStyle = '#38bdf8';
-                ctx.fillRect(lx + 8, 396, 28, 70);
-            }
-
-            // A cracked observation window and violet moon frame the dead solar array.
-            ctx.fillStyle = '#0a0b20';
-            ctx.fillRect(500, 60, 730, 320);
-            const glass = ctx.createLinearGradient(0, 70, 0, 370);
-            glass.addColorStop(0, '#1b1851');
-            glass.addColorStop(0.55, '#17163f');
-            glass.addColorStop(1, '#0c102b');
-            ctx.fillStyle = glass;
-            ctx.fillRect(511, 71, 708, 298);
-            ctx.fillStyle = '#32275f';
-            ctx.fillRect(520, 262, 690, 96);
-            ctx.fillStyle = '#211b4f';
-            for (let bx = 520; bx < 1210; bx += 74) {
-                const bh = 25 + (Math.floor(bx / 74) % 4) * 11;
-                ctx.fillRect(bx, 358 - bh, 40, bh);
-                ctx.fillRect(bx + 13, 346 - bh, 15, 13);
-            }
-
-            // Blocky moon and cloud bands outside the glass.
-            ctx.fillStyle = '#6757b0';
-            ctx.fillRect(694, 122, 74, 12);
-            ctx.fillRect(682, 134, 98, 76);
-            ctx.fillRect(694, 210, 74, 12);
-            ctx.fillStyle = '#8270d2';
-            ctx.fillRect(706, 110, 50, 12);
-            ctx.fillRect(670, 158, 12, 38);
-            ctx.fillRect(780, 146, 12, 38);
-            ctx.fillStyle = '#4d438f';
-            ctx.fillRect(707, 146, 16, 13);
-            ctx.fillRect(749, 177, 19, 14);
-            ctx.fillRect(532, 228, 115, 10);
-            ctx.fillRect(826, 245, 175, 9);
-            ctx.fillRect(1052, 214, 125, 10);
-
-            // Heavy window mullions, chipped glass and cold ceiling lights.
-            ctx.fillStyle = '#25234e';
-            ctx.fillRect(500, 60, 730, 14);
-            ctx.fillRect(500, 366, 730, 14);
-            ctx.fillRect(500, 60, 14, 320);
-            ctx.fillRect(1216, 60, 14, 320);
-            ctx.fillRect(736, 72, 10, 294);
-            ctx.fillRect(982, 72, 10, 294);
-            ctx.fillRect(512, 214, 704, 8);
-            ctx.fillStyle = '#7066c4';
-            ctx.fillRect(540, 78, 70, 5);
-            ctx.fillRect(678, 78, 70, 5);
-            ctx.fillRect(862, 78, 70, 5);
-            ctx.fillRect(1068, 78, 70, 5);
-            ctx.strokeStyle = '#9389df';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(644, 104); ctx.lineTo(620, 153); ctx.lineTo(652, 182); ctx.lineTo(636, 215);
-            ctx.moveTo(1060, 108); ctx.lineTo(1038, 162); ctx.lineTo(1068, 184); ctx.lineTo(1049, 218);
-            ctx.stroke();
-
-            // Solar panel on a tilting pedestal.
-            ctx.fillStyle = '#29264d';
-            ctx.fillRect(1050, 348, 28, 133);
-            ctx.fillRect(998, 478, 150, 13);
-            ctx.fillStyle = '#443d79';
-            ctx.fillRect(1039, 454, 48, 23);
-            ctx.save();
-            ctx.translate(1050, 292);
-            ctx.rotate(-0.28);
-            ctx.fillStyle = '#11183e';
-            ctx.fillRect(-145, -62, 290, 124);
-            ctx.strokeStyle = '#aaa0ff';
-            ctx.lineWidth = 5;
-            ctx.strokeRect(-145, -62, 290, 124);
-            ctx.strokeStyle = '#555db4';
-            ctx.lineWidth = 2;
-            for (let px = -110; px <= 110; px += 44) {
-                ctx.beginPath(); ctx.moveTo(px, -58); ctx.lineTo(px, 58); ctx.stroke();
-            }
-            for (let py = -31; py <= 31; py += 31) {
-                ctx.beginPath(); ctx.moveTo(-141, py); ctx.lineTo(141, py); ctx.stroke();
-            }
-            ctx.fillStyle = '#333b83';
-            ctx.fillRect(-130, -48, 42, 22);
-            ctx.fillRect(-42, -48, 42, 22);
-            ctx.fillRect(46, -48, 42, 22);
-            ctx.fillRect(-86, 4, 42, 22);
-            ctx.fillRect(2, 4, 42, 22);
-            ctx.fillRect(90, 4, 42, 22);
-            ctx.restore();
-
-            // Work benches, instrument screens and the offline facility sign.
-            ctx.fillStyle = '#17172f';
-            ctx.fillRect(272, 418, 225, 22);
-            ctx.fillRect(290, 440, 16, 56);
-            ctx.fillRect(462, 440, 16, 56);
-            ctx.fillRect(1296, 414, 180, 24);
-            ctx.fillRect(1310, 438, 18, 58);
-            ctx.fillRect(1445, 438, 18, 58);
-            ctx.fillStyle = '#24224f';
-            ctx.fillRect(330, 374, 145, 45);
-            ctx.fillRect(1322, 340, 126, 67);
-            ctx.fillStyle = '#6460be';
-            ctx.fillRect(341, 385, 82, 4);
-            ctx.fillRect(341, 397, 61, 4);
-            ctx.fillStyle = '#46c9ff';
-            ctx.fillRect(1340, 354, 28, 22);
-            ctx.fillRect(1380, 352, 8, 37);
-            ctx.fillRect(1395, 360, 8, 29);
-            ctx.fillRect(1410, 345, 8, 44);
-            ctx.fillStyle = '#111127';
-            ctx.fillRect(80, 120, 236, 104);
-            ctx.fillStyle = '#514b9a';
-            ctx.fillRect(80, 120, 236, 7);
-            ctx.fillRect(80, 217, 236, 7);
-            ctx.fillRect(80, 120, 7, 104);
-            ctx.fillRect(309, 120, 7, 104);
-            ctx.fillStyle = '#7771cf';
-            ctx.font = 'bold 20px monospace';
-            ctx.fillText('SOLAR', 104, 158);
-            ctx.fillText('LABORATORY', 104, 184);
-            ctx.fillStyle = '#d94d70';
-            ctx.fillRect(105, 198, 10, 10);
-            ctx.font = 'bold 14px monospace';
-            ctx.fillText('OFFLINE', 122, 208);
-
-            // Hanging vines and the striped caution rail echo the reference room.
-            ctx.fillStyle = '#295544';
-            for (const vx of [186, 244, 575, 1202, 1510]) {
-                for (let vy = 0; vy < 6; vy++) {
-                    const bend = vy % 2 ? 5 : 0;
-                    ctx.fillRect(vx + bend, 40 + vy * 21, 8, 20);
-                    ctx.fillStyle = '#3a7657';
-                    ctx.fillRect(vx - 9 + bend, 49 + vy * 21, 12, 7);
-                    ctx.fillStyle = '#295544';
-                }
-            }
-            ctx.fillStyle = '#121326';
-            ctx.fillRect(700, 486, 358, 14);
-            for (let sx = 704; sx < 1050; sx += 32) {
-                ctx.fillStyle = '#d6a53d';
-                ctx.beginPath();
-                ctx.moveTo(sx, 498); ctx.lineTo(sx + 13, 486); ctx.lineTo(sx + 23, 486); ctx.lineTo(sx + 10, 498);
-                ctx.fill();
-            }
-        }
-
-        if (reg.id === 'solar_lab') ctx.restore();
 
         // HQ Stations
         if (reg.id === 'hq') {
@@ -1105,7 +962,6 @@ LD.World = (() => {
         activateNearResonance,
         getAllSolidPlatforms,
         update,
-        renderMenuSky,
         renderBackground,
         renderWorld
     };
