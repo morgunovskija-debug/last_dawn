@@ -51,10 +51,24 @@ LD.Art = (() => {
     }
 
     function backgroundId(regionId) {
-        return { solar_lab: 'bg_lab', aetheris_landing: 'bg_wilds', hq: 'bg_city',
-            forgotten_lands: 'bg_wilds', ashen_desert: 'bg_desert',
-            underground_kingdom: 'bg_cavern', city_last_light: 'bg_city',
-            heart_of_sun: 'bg_core' }[regionId] || 'bg_wilds';
+        return {
+            solar_lab: 'bg_lab',
+            solar_observatory: 'bg_lab',
+            aetheris_landing: 'bg_wilds',
+            forgotten_lands: 'bg_wilds',
+            overgrown_wilds: 'bg_wilds',
+            royal_gardens: 'bg_wilds',
+            hq: 'bg_city',
+            city_last_light: 'bg_city',
+            ashen_desert: 'bg_desert',
+            clockwork_depths: 'bg_desert',
+            underground_kingdom: 'bg_cavern',
+            crystal_caverns: 'bg_cavern',
+            sunken_archives: 'bg_cavern',
+            frozen_cathedral: 'bg_cavern',
+            the_abyss: 'bg_core',
+            heart_of_sun: 'bg_core'
+        }[regionId] || 'bg_wilds';
     }
 
     function backgroundUrl(regionId) {

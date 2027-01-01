@@ -585,6 +585,49 @@ LD.World = (() => {
         LD.UI.setInteractPrompt(state.nearbyInteractable ? state.nearbyInteractable.label : null);
     }
 
+    function renderMenuSky(ctx, w, h) {
+        const t = (performance.now() || 0) * 0.001;
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#070b18');
+        g.addColorStop(0.55, '#19142c');
+        g.addColorStop(1, '#3b1526');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        for (let i = 0; i < 48; i++) {
+            const sx = (i * 113 + Math.floor(t * (2 + (i % 3)))) % w;
+            const sy = (i * 67) % (h * 0.65);
+            ctx.fillRect(Math.floor(sx), Math.floor(sy), i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
+        }
+
+        const sunX = Math.round(w * 0.68);
+        const sunY = Math.round(h * 0.34 + Math.sin(t * 0.8) * 6);
+        const pulse = 94 + Math.sin(t * 1.9) * 8;
+        ctx.fillStyle = 'rgba(255, 100, 56, 0.16)';
+        ctx.beginPath(); ctx.arc(sunX, sunY, pulse * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+        ctx.beginPath(); ctx.arc(sunX, sunY, pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(sunX - 48, sunY - 48, 96, 96);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(sunX - 32, sunY - 32, 64, 64);
+
+        ctx.fillStyle = '#090e1c';
+        ctx.fillRect(0, h - 90, w, 90);
+        for (let rx = 40; rx < w; rx += 160) {
+            const rh = 70 + (rx % 5) * 18;
+            ctx.fillRect(rx, h - 90 - rh, 36, rh);
+            ctx.fillRect(rx - 8, h - 90 - rh, 52, 12);
+        }
+        for (let i = 0; i < 22; i++) {
+            const ex = (i * 89 + t * 24) % w;
+            const ey = h - ((i * 53 + t * 38) % (h * 0.75));
+            ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fb7185';
+            ctx.fillRect(Math.floor(ex), Math.floor(ey), 3, 3);
+        }
+    }
+
     function renderBackground(ctx, cam, w, h) {
         // Fit the room around its floor line, panning with the camera on narrow screens.
         const backdrop = LD.Art.images[LD.Art.backgroundId(state.currentRegionId)];
@@ -962,6 +1005,7 @@ LD.World = (() => {
         activateNearResonance,
         getAllSolidPlatforms,
         update,
+        renderMenuSky,
         renderBackground,
         renderWorld
     };

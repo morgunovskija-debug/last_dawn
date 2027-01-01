@@ -16,6 +16,7 @@ LD.UI = (() => {
     let customOnClose = null;
     let lastWeaponRendered = null;
     let lastAbilityRendered = null;
+    let lastArtRendered = null;
     let hudArtReady = false;
     let bannerTimeout = null;
 
@@ -122,12 +123,97 @@ LD.UI = (() => {
             else { ctx.fillStyle = '#f5b942'; ctx.beginPath(); ctx.arc(32, 32, 16, 0, Math.PI * 2); ctx.fill(); }
         }
 
+        const activeArt = LD.Artifacts ? LD.Artifacts.getEquippedActive() : null;
+        const artItem = activeArt ? activeArt.item : null;
+        const artNameEl = document.getElementById('hudArtifactName');
+        const artIconEl = document.getElementById('hudArtifactIcon');
+        const artSlotEl = document.getElementById('hudArtifactSlot');
+        if (artNameEl && artIconEl) {
+            const cd = artItem ? LD.Artifacts.getCooldown(artItem.id) : 0;
+            artNameEl.textContent = artItem ? (cd > 0 ? `${artItem.name} (${cd.toFixed(1)}s)` : artItem.name) : 'None Active';
+            const artKey = artItem ? artItem.id : 'none';
+            if (lastArtRendered !== artKey) {
+                lastArtRendered = artKey;
+                const aCtx = artIconEl.getContext('2d');
+                if (artItem) LD.Sprites.drawItemIcon(aCtx, artItem, 64);
+                else {
+                    aCtx.clearRect(0, 0, 64, 64);
+                    aCtx.strokeStyle = '#3e506e';
+                    aCtx.lineWidth = 3;
+                    aCtx.strokeRect(12, 12, 40, 40);
+                }
+            }
+            if (artSlotEl) artSlotEl.disabled = LD.Engine.state.mode !== 'playing' || p.dead || !artItem;
+        }
+
         const potCount = LD.Inventory.count('healing_potion') + LD.Inventory.count('greater_potion');
         document.getElementById('hudPotionCount').textContent = `Potions: ${potCount}`;
         const active = LD.Engine.state.mode === 'playing' && !p.dead;
         document.getElementById('hudWeaponSlot').disabled = !active;
         document.getElementById('hudPotionSlot').disabled = !active || potCount === 0;
         document.getElementById('hudResonatorSlot').disabled = !active;
+    }
+
+    function refreshMainMenu() {
+        const hasSave = LD.SaveSystem.hasAnySave();
+        const btnContinue = document.getElementById('btnContinue');
+        const btnContinueSub = document.getElementById('btnContinueSub');
+        const btnNewGame = document.getElementById('btnNewGame');
+        const vault = document.getElementById('menuSaveVault');
+        const badge = document.getElementById('menuSaveBadge');
+        if (btnNewGame) btnNewGame.hidden = false;
+
+        const latestId = LD.SaveSystem.getLatestSlot();
+        const latestData = latestId ? LD.SaveSystem.readSlot(latestId) : null;
+        if (btnContinue) {
+            btnContinue.hidden = !hasSave;
+            if (btnContinueSub && latestData) {
+                const days = latestData.world?.dayRemaining ?? 7;
+                btnContinueSub.textContent = `${latestData.regionName} · LV ${latestData.player.level} · ${days}d Left`;
+            }
+        }
+        if (badge) {
+            const count = LD.SaveSystem.SLOTS.filter(s => {
+                const d = LD.SaveSystem.readSlot(s);
+                return d && !d.corrupted;
+            }).length;
+            badge.textContent = `${count} / 4 WAYSTONES LIT`;
+        }
+        if (vault) {
+            vault.innerHTML = '';
+            for (const slotId of LD.SaveSystem.SLOTS) {
+                const data = LD.SaveSystem.readSlot(slotId);
+                const label = slotId === 'autosave' ? 'Autosave Waystone' : slotId.replace('_', ' ').toUpperCase();
+                const card = document.createElement('div');
+                card.className = `ld-save-card${data && !data.corrupted ? ' filled' : ''}`;
+                if (data && !data.corrupted) {
+                    const days = data.world?.dayRemaining ?? 7;
+                    const spares = data.world?.spares ?? 0;
+                    const kills = data.world?.kills ?? 0;
+                    card.innerHTML = `
+                        <div class="ld-save-meta">
+                            <strong>${label}</strong>
+                            <span>${data.regionName} · LV ${data.player.level} · ${days}d Left</span>
+                            <small>★${spares} Spared · ✕${kills} Slain · ${new Date(data.savedAt).toLocaleDateString()}</small>
+                        </div>
+                        <button type="button" class="btn btn-small btn-solar">Load</button>`;
+                    card.querySelector('button').onclick = () => {
+                        LD.Audio.ensureContext();
+                        if (LD.SaveSystem.load(slotId)) {
+                            showGameUI();
+                            LD.UI.toast(`Loaded ${label}`);
+                        }
+                    };
+                } else {
+                    card.innerHTML = `
+                        <div class="ld-save-meta">
+                            <strong>${label}</strong>
+                            <span>${data?.corrupted ? 'Corrupted Crystal' : 'Unlit Waystone — Empty Slot'}</span>
+                        </div>`;
+                }
+                vault.appendChild(card);
+            }
+        }
     }
 
     function showGameUI() {
@@ -142,6 +228,7 @@ LD.UI = (() => {
         hud.classList.add('hidden');
         mainMenu.classList.remove('hidden');
         closeModal();
+        refreshMainMenu();
         LD.Audio.playMusic('menu');
     }
 
@@ -178,9 +265,7 @@ LD.UI = (() => {
         modalBackdrop.classList.add('hidden');
         mainMenu.inert = false;
         if (!mainMenu.classList.contains('hidden')) {
-            const hasSave = LD.SaveSystem.hasAnySave();
-            document.getElementById('btnNewGame').hidden = hasSave;
-            document.getElementById('btnContinue').hidden = !hasSave;
+            refreshMainMenu();
             LD.Engine.setMode('menu');
             menuTrigger?.focus();
         } else if (LD.Engine.state.mode === 'modal' || LD.Engine.state.mode === 'paused') {
@@ -223,6 +308,7 @@ LD.UI = (() => {
 
     function renderTabs(current) {
         modalTabs.innerHTML = '';
+        if (current === 'pause') return;
         const titles = {
             credits: 'CREDITS', ending: 'LAST DAWN — EPILOGUE', death: 'FALLEN IN BATTLE',
             menu_load: 'NEW GAME / LOAD GAME', menu_settings: 'SETTINGS', menu_help: 'HELP',
@@ -265,7 +351,7 @@ LD.UI = (() => {
             menu_settings: ['Settings', 'Tune the sound of your adventure. Review your controls.', 'solar_lab'],
             pause: ['A Moment of Rest', 'The world waits for your next step.', 'hq']
         };
-        if (pages[panel]) {
+        if (pages[panel] && panel !== 'pause') {
             const [title, description, region] = pages[panel];
             const heading = document.createElement('header');
             heading.className = 'panel-masthead';
@@ -417,14 +503,39 @@ LD.UI = (() => {
         const wrap = document.createElement('div');
         wrap.className = 'grid-2';
 
-        // Left: Equipment + Stats
+        // Left: Equipment + 4 Artifacts + Synergies + Stats
         const left = document.createElement('div');
         left.className = 'card';
-        left.innerHTML = `<h3>Equipped Gear & Statistics</h3>`;
+        left.innerHTML = `<h3>Equipped Gear & 4 Artifact Slots</h3>`;
         for (const slot of LD.Inventory.SLOTS) {
             const it = eq[slot] ? LD.Items.get(eq[slot]) : null;
-            left.innerHTML += `<div class="stat-line"><span style="text-transform:capitalize;color:#9aa3bd">${slot}</span><span class="${it ? 'rarity-' + it.rarity : ''}">${it ? it.name : 'Empty'}</span></div>`;
+            const isArt = slot.startsWith('artifact');
+            const tier = isArt && it ? LD.Inventory.getArtifactTier(it.id) : null;
+            const upgCost = isArt && it && LD.Artifacts ? LD.Artifacts.getUpgradeCost(it.id) : null;
+            const line = document.createElement('div');
+            line.className = 'stat-line';
+            line.innerHTML = `<span style="text-transform:capitalize;color:#9aa3bd">${slot}${isArt && LD.Inventory.state.activeArtifactSlot === slot ? ' ★' : ''}</span>
+                <span class="${it ? 'rarity-' + it.rarity : ''}">${it ? it.name + (tier ? ` (T${tier})` : '') : 'Empty'}</span>`;
+            if (upgCost) {
+                const upgBtn = document.createElement('button');
+                upgBtn.className = 'btn btn-small btn-solar';
+                upgBtn.style.marginLeft = '6px';
+                upgBtn.textContent = `▲ T${upgCost.tier + 1} (${upgCost.shards}◆)`;
+                upgBtn.onclick = () => { if (LD.Artifacts.upgradeArtifact(it.id)) renderCharacter(); };
+                line.appendChild(upgBtn);
+            }
+            left.appendChild(line);
         }
+        const syns = LD.Inventory.getActiveSynergies ? LD.Inventory.getActiveSynergies() : [];
+        if (syns.length) {
+            const synBox = document.createElement('div');
+            synBox.style.marginTop = '10px';
+            synBox.innerHTML = `<h4 style="color:#facc15;margin-bottom:4px">✦ Active Artifact Synergies</h4>` +
+                syns.map(s => `<div class="small-note"><b style="color:#fde047">${s.name}:</b> ${s.desc}</div>`).join('');
+            left.appendChild(synBox);
+        }
+        const moveNames = { double_jump: 'Double Jump', wall_jump: 'Wall Jump', wall_climb: 'Wall Climb', crystal_dash: 'Crystal Dash [X]', shadow_dash: 'Shadow Dash', super_jump: 'Super Jump [W+Space]' };
+        const unlockedMove = (p.unlockedMovement || []).map(id => moveNames[id] || id);
         left.innerHTML += `
             <h4 style="margin-top:14px">Combat Attributes</h4>
             <div class="stat-line"><span>Level / XP</span><span>${p.level} (${p.xp}/${p.xpNext})</span></div>
@@ -435,6 +546,8 @@ LD.UI = (() => {
             <div class="stat-line"><span>Defense</span><span>${p.def}</span></div>
             <div class="stat-line"><span>Crit Chance</span><span>${p.crit}%</span></div>
             <div class="stat-line"><span>Movement Speed</span><span>${p.speed}</span></div>
+            <h4 style="margin-top:14px">Parkour & Traversal</h4>
+            <div class="small-note">${unlockedMove.length ? unlockedMove.join(' · ') : 'Seek Ancient Ability Shrines across Aetheris.'}</div>
         `;
 
         // Right: Skill Tree & Solar Resonator
@@ -720,35 +833,96 @@ LD.UI = (() => {
     function controlsGuide() {
         return `
             <h4 style="margin-top:16px">Key Controls</h4>
-            <div class="stat-line"><span>Move Left / Right</span><span>A / D (or Arrow Keys)</span></div>
-            <div class="stat-line"><span>Jump / Variable Jump</span><span>SPACE</span></div>
-            <div class="stat-line"><span>Interact / Quick Potion / Switch Weapon</span><span>E / H / R</span></div>
-            <div class="stat-line"><span>Dodge (Invulnerability)</span><span>SHIFT</span></div>
-            <div class="stat-line"><span>Light / Heavy / Special Attack</span><span>J / K / L</span></div>
+            <div class="stat-line"><span>Move / Up / Down</span><span>A / D · W / S (or Arrows)</span></div>
+            <div class="stat-line"><span>Jump / Super Jump</span><span>SPACE · W + SPACE</span></div>
+            <div class="stat-line"><span>Interact / Potion / Weapon</span><span>E / H / R</span></div>
+            <div class="stat-line"><span>Dodge / Air Dash / Crystal Dash</span><span>SHIFT / X (Hold)</span></div>
+            <div class="stat-line"><span>Light / Heavy / Special / Air Spin</span><span>J / K / L (Mid-Air L)</span></div>
+            <div class="stat-line"><span>Up-Slash / Pogo Bounce / Ground Slam</span><span>W+J / Air S+J / Air S+K</span></div>
             <div class="stat-line"><span>Talk / ACT / Spare Enemy or Boss</span><span>T</span></div>
-            <div class="stat-line"><span>Block & Timed Parry</span><span>F</span></div>
+            <div class="stat-line"><span>Block &amp; Timed Parry / Reflect</span><span>F</span></div>
             <div class="stat-line"><span>Solar Resonator / Select (1-6)</span><span>Q / 1-6</span></div>
+            <div class="stat-line"><span>Active Artifact / Cycle Artifact</span><span>G / U</span></div>
             <div class="stat-line"><span>Inventory / Gear / Map / Quests</span><span>I / C / M / TAB</span></div>
             <div class="stat-line"><span>Companions / Bestiary</span><span>O / N</span></div>
             <div class="stat-line"><span>Pip Mend / Bzz-7 Scan</span><span>V / B</span></div>
-            <div class="stat-line"><span>Charge / Riposte / Resonant Edge</span><span>Hold K / Parry then J / Q then J</span></div>
-            <div class="stat-line"><span>Dawn Cleave combo</span><span>J, J, K (within 2 seconds)</span></div>`;
+            <div class="stat-line"><span>Charge / Riposte / Dawn Cleave</span><span>Hold K / Parry→J / J,J,K</span></div>`;
     }
 
     function renderPause() {
-        const box = document.createElement('div');
-        box.style.cssText = 'display:flex;flex-direction:column;gap:10px;max-width:320px;margin:0 auto;';
-        box.innerHTML = `
-            <button class="btn btn-solar" id="pResume">Resume Game</button>
-            <button class="btn" id="pSave">Save / Load Progress</button>
-            <button class="btn" id="pSettings">Settings</button>
-            <button class="btn btn-danger" id="pMenu">Return to Main Menu</button>
-        `;
-        modalBody.appendChild(box);
+        const w = LD.World.state;
+        const p = LD.Player;
+        const reg = w.region || { id: 'solar_lab', name: 'Solar Laboratory', subtitle: 'Countdown Sector', landmark: 'Containment Wing' };
+        const bgUrl = LD.Art.backgroundUrl(reg.id);
+        const wItem = LD.Combat.getWeaponItem();
+        const activeArt = LD.Artifacts ? LD.Artifacts.getEquippedActive()?.item : null;
+        const syns = LD.Inventory.getActiveSynergies ? LD.Inventory.getActiveSynergies() : [];
+        const pathLabel = w.kills === 0 && w.spares > 0 ? '★ Path of Pure Mercy'
+            : w.spares === 0 && w.kills > 2 ? '✕ Path of Burning Ash'
+            : '◈ Walking the Twilight Balance';
+        const pathColor = w.kills === 0 && w.spares > 0 ? '#54d68c' : w.spares === 0 && w.kills > 2 ? '#fb7185' : '#ffce6a';
+        const quotes = {
+            solar_lab: '"Repair the relays. Remember why Asterion built a cage out of starlight."',
+            aetheris_landing: '"Even on an alien shore, kindness wakes allies where blades leave silence."',
+            hq: '"Beneath broken solar panels, the survivors keep an ember of hope alive."',
+            forgotten_lands: '"Stone guardians still salute the banners of a sunken crown."',
+            ashen_desert: '"Phoenix ash remembers both destruction and rebirth."',
+            the_abyss: '"Before the Forged Star burned, Void and Light shared the same sky."',
+            heart_of_sun: '"Every soul you spared or struck stands beside you at the Containment Console."'
+        };
+        const loreQuote = quotes[reg.id] || '"Each realm holds a key to the Dying Sun—and to what sleeps within."';
+
+        modalBody.innerHTML = `
+            <div class="ld-pause-sanctum">
+                <header class="ld-pause-banner" style="background-image:url('${bgUrl}')">
+                    <div class="ld-pause-banner-inner">
+                        <div>
+                            <span class="ld-eyebrow">RESONATOR WAYSTONE · JOURNEY PAUSED</span>
+                            <h2>${reg.name}</h2>
+                            <p>${reg.subtitle}${reg.landmark ? ' · Landmark: ' + reg.landmark : ''}</p>
+                        </div>
+                        <div class="ld-pause-countdown">
+                            <div class="ld-day-pill">${w.dayRemaining} DAY${w.dayRemaining === 1 ? '' : 'S'} LEFT</div>
+                            <div class="small-note">Instability: <b style="color:#ff8ea1">${w.corruption}%</b></div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="ld-pause-grid">
+                    <nav class="ld-pause-actions card" aria-label="Pause commands">
+                        <h3>Sanctum Commands</h3>
+                        <button class="ld-pause-btn ld-pause-resume" id="pResume">▶ Resume Journey <kbd>Esc</kbd></button>
+                        <button class="ld-pause-btn" id="pSave">◈ Save / Load Waystones</button>
+                        <button class="ld-pause-btn" id="pChar">✦ Wanderer, Gear &amp; 32 Artifacts <kbd>C</kbd></button>
+                        <button class="ld-pause-btn" id="pMap">⚑ Atlas of Aetheris (16 Realms) <kbd>M</kbd></button>
+                        <button class="ld-pause-btn" id="pQuests">★ Chronicle &amp; Quests <kbd>Tab</kbd></button>
+                        <button class="ld-pause-btn" id="pSettings">⚙ Settings &amp; Controls</button>
+                        <button class="ld-pause-btn ld-pause-quit" id="pMenu">⏻ Return to Title Screen</button>
+                    </nav>
+
+                    <aside class="ld-pause-chronicle card">
+                        <h3>Wanderer Telemetry</h3>
+                        <div class="ld-alignment-banner" style="border-color:${pathColor};color:${pathColor}">${pathLabel}</div>
+                        <div class="stat-line"><span>Wanderer Level</span><span>LV ${p.level} · ${LD.Inventory.shards} Shards</span></div>
+                        <div class="stat-line"><span>Vitality / Solar</span><span>${Math.ceil(p.hp)}/${p.maxHp} HP · ${Math.floor(p.solar)}/${p.maxSolar} Solar</span></div>
+                        <div class="stat-line"><span>Armed Weapon</span><span>${wItem.name}</span></div>
+                        <div class="stat-line"><span>Active Artifact [G]</span><span>${activeArt ? activeArt.name : 'None'}</span></div>
+                        <div class="stat-line"><span>Foes Spared / Slain</span><span>★${w.spares} Spared · ✕${w.kills} Slain</span></div>
+                        <div class="stat-line"><span>Puzzles &amp; Allies</span><span>${w.puzzlesSolved} Puzzles · ${w.companions.length} Companions</span></div>
+                        <div class="stat-line"><span>Parkour Unlocked</span><span>${(p.unlockedMovement || []).length} / 6 Shrines</span></div>
+                        ${syns.length ? `<div class="small-note" style="margin-top:8px;color:#fde047">✦ Synergies: ${syns.map(s => s.name).join(', ')}</div>` : ''}
+                        <blockquote class="ld-pause-quote">${loreQuote}</blockquote>
+                    </aside>
+                </div>
+            </div>`;
         document.getElementById('pResume').onclick = () => closeModal();
         document.getElementById('pSave').onclick = () => openPanel('saveload');
+        document.getElementById('pChar').onclick = () => openPanel('character');
+        document.getElementById('pMap').onclick = () => openPanel('map');
+        document.getElementById('pQuests').onclick = () => openPanel('quests');
         document.getElementById('pSettings').onclick = () => openPanel('settings');
         document.getElementById('pMenu').onclick = () => showMainMenu();
+        document.getElementById('pResume').focus();
     }
 
     function renderCredits() {
@@ -864,6 +1038,8 @@ LD.UI = (() => {
     };
     document.getElementById('hudPotionSlot').onclick = () => LD.Player.useQuickPotion();
     document.getElementById('hudResonatorSlot').onclick = () => LD.Player.castResonator();
+    const artSlotBtn = document.getElementById('hudArtifactSlot');
+    if (artSlotBtn) artSlotBtn.onclick = () => { if (LD.Artifacts && LD.Engine.state.mode === 'playing') LD.Artifacts.useActive(); };
 
     return {
         toast,
@@ -871,6 +1047,7 @@ LD.UI = (() => {
         setInteractPrompt,
         updateBossHUD,
         updateHUD,
+        refreshMainMenu,
         showGameUI,
         showMainMenu,
         togglePanel,

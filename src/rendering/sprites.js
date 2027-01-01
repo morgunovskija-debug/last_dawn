@@ -93,16 +93,34 @@ LD.Sprites = (() => {
     }
 
     function getEnemySprite(type, frame) {
-        const index = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
-            'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'].indexOf(type);
-        const sizeOut = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(type) ? 72 : 56;
-        const companion = type === 'pip_slime' ? 3 : type === 'stray_drone' ? 4 : -1;
+        const sheets = ['corrupted_wolf', 'ancient_sentinel', 'solar_wisp', 'shadow_lurker',
+            'ash_raider', 'elite_warden', 'solar_titan', 'void_harbinger'];
+        const cat = LD.ENEMY_CATALOGUE?.[type];
+        const effectiveType = sheets.includes(type) || type === 'pip_slime' || type === 'stray_drone'
+            ? type : (cat?.baseSprite || 'corrupted_wolf');
+        const index = sheets.indexOf(effectiveType);
+        const sizeOut = ['elite_warden', 'solar_titan', 'void_harbinger'].includes(effectiveType) || (cat && cat.w >= 46) ? 72 : 56;
+        const companion = effectiveType === 'pip_slime' ? 3 : effectiveType === 'stray_drone' ? 4 : -1;
         const art = companion >= 0 ? LD.Art.frame('npcs', 4, 5, frame % 4, companion, 48, 48)
             : index >= 0 ? LD.Art.frame('actors', 4, 8, frame % 4, index, sizeOut, sizeOut) : null;
-        if (art) return art;
+        if (art && effectiveType === type) return art;
         frame %= 4;
         const key = `e_${type}_${frame}`;
         if (cache[key]) return cache[key];
+        if (art) {
+            const { c, ctx } = makeCanvas(art.width, art.height);
+            ctx.drawImage(art, 0, 0);
+            if (cat?.tint) {
+                ctx.globalCompositeOperation = 'source-atop';
+                ctx.globalAlpha = 0.28;
+                ctx.fillStyle = cat.tint;
+                ctx.fillRect(0, 0, art.width, art.height);
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1;
+            }
+            cache[key] = c;
+            return c;
+        }
 
         let size = 44;
         if (type === 'elite_warden' || type === 'solar_titan' || type === 'void_harbinger') size = 56;
@@ -195,12 +213,30 @@ LD.Sprites = (() => {
     }
 
     function getBossSprite(bossId, phase, frame) {
-        const index = ['argos', 'solara', 'nyx', 'solaris_vessel'].indexOf(bossId);
-        const art = index >= 0 && LD.Art.frame('bosses', 4, 4, frame % 4, index, 144, 144);
-        if (art) return art;
+        const sheets = ['argos', 'solara', 'nyx', 'solaris_vessel'];
+        const cfg = LD.BOSS_CATALOGUE?.[bossId];
+        const effectiveId = sheets.includes(bossId) ? bossId : (cfg?.baseSprite || 'argos');
+        const index = sheets.indexOf(effectiveId);
+        const targetSize = cfg?.isMini ? 112 : 144;
+        const art = index >= 0 && LD.Art.frame('bosses', 4, 4, frame % 4, index, targetSize, targetSize);
+        if (art && effectiveId === bossId) return art;
         frame %= 4;
         const key = `b_${bossId}_${phase}_${frame}`;
         if (cache[key]) return cache[key];
+        if (art) {
+            const { c, ctx } = makeCanvas(targetSize, targetSize);
+            ctx.drawImage(art, 0, 0);
+            if (cfg?.tint) {
+                ctx.globalCompositeOperation = 'source-atop';
+                ctx.globalAlpha = 0.34;
+                ctx.fillStyle = cfg.tint;
+                ctx.fillRect(0, 0, targetSize, targetSize);
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1;
+            }
+            cache[key] = c;
+            return c;
+        }
 
         const { c, ctx } = makeCanvas(128, 128);
         ctx.scale(4, 4);

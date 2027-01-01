@@ -20,6 +20,7 @@ LD.startNewGame = function () {
 function initLastDawn() {
     LD.SaveSystem.loadSettings();
     LD.Engine.startLoop();
+    LD.UI.refreshMainMenu();
     LD.UI.showMainMenu();
 
     const menu = document.getElementById('mainMenu');
@@ -28,7 +29,12 @@ function initLastDawn() {
             if (event.pointerType === 'mouse') button.focus({ preventScroll: true });
         };
     });
-    document.getElementById('btnNewGame').onclick = LD.startNewGame;
+    document.getElementById('btnNewGame').onclick = () => {
+        LD.Audio.ensureContext();
+        LD.Audio.playSFX('ui');
+        if (LD.SaveSystem.readSlot('autosave')) LD.UI.openPanel('menu_new');
+        else LD.startNewGame();
+    };
     document.getElementById('btnContinue').onclick = () => {
         LD.Audio.ensureContext();
         const latest = LD.SaveSystem.getLatestSlot();

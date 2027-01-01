@@ -14,20 +14,53 @@
 
         <!-- Main Menu Overlay -->
         <div id="mainMenu" class="overlay menu-overlay">
-            <nav class="menu-console" aria-label="Solar Laboratory main menu">
-                <div class="menu-buttons">
-                    <h1>Solar Laboratory</h1>
-                    <button id="btnNewGame" class="menu-play" title="Start a new game">Continue</button>
-                    <button id="btnContinue" class="menu-play" title="Resume the latest save" hidden>Continue</button>
-                    <button id="btnSettings" data-panel="menu_settings">Settings</button>
-                    <button id="btnAchievements" data-panel="menu_achievements">Achievements</button>
-                    <button id="btnHelp" data-panel="menu_help">Help</button>
-                    <button id="btnQuit" data-panel="menu_quit">Quit</button>
-                </div>
-                <div class="menu-display">
-                    <button id="btnLoadGame" data-panel="menu_load" title="New Game / Load Game">New Game / Load Game</button>
-                </div>
-            </nav>
+            <div class="ld-launch-shell" role="main" aria-label="Last Dawn Main Menu">
+                <section class="ld-launch-left">
+                    <div class="ld-crest-block">
+                        <div class="ld-sigil-row">
+                            <span class="ld-sigil" aria-hidden="true">◈</span>
+                            <span class="ld-eyebrow">CHRONICLES OF AETHERIS &amp; ASTERION</span>
+                        </div>
+                        <h1 class="ld-game-title">LAST DAWN</h1>
+                        <p class="ld-subtitle">The Sun is not a star—it is a failing cage. Seven days remain.</p>
+                    </div>
+
+                    <nav class="ld-menu-nav" aria-label="Main commands">
+                        <button id="btnContinue" class="ld-nav-btn ld-nav-continue" title="Resume latest saved journey" hidden>
+                            <span class="ld-nav-icon">▶</span>
+                            <span class="ld-nav-copy"><strong>Continue Journey</strong><small id="btnContinueSub">Resume last saved waystone</small></span>
+                        </button>
+                        <button id="btnNewGame" class="ld-nav-btn ld-nav-primary" title="Create a new adventure from Sector-09">
+                            <span class="ld-nav-icon">✦</span>
+                            <span class="ld-nav-copy"><strong>Create New Game</strong><small>Awaken inside Abandoned Solar Lab Sector-09</small></span>
+                        </button>
+                        <button id="btnLoadGame" class="ld-nav-btn" data-panel="menu_load" title="Open full Save File Manager">
+                            <span class="ld-nav-icon">◈</span>
+                            <span class="ld-nav-copy"><strong>Load Save File</strong><small>Browse Autosave &amp; 3 Manual Waystones</small></span>
+                        </button>
+                        <div class="ld-nav-grid">
+                            <button id="btnSettings" class="ld-nav-mini" data-panel="menu_settings">⚙ Settings</button>
+                            <button id="btnAchievements" class="ld-nav-mini" data-panel="menu_achievements">★ Feats</button>
+                            <button id="btnHelp" class="ld-nav-mini" data-panel="menu_help">⚑ Codex &amp; Help</button>
+                            <button id="btnQuit" class="ld-nav-mini" data-panel="menu_quit">⏻ Standby</button>
+                        </div>
+                    </nav>
+                </section>
+
+                <aside class="ld-launch-right" aria-label="Save Vault and World Chronicle">
+                    <div class="ld-vault-panel">
+                        <div class="ld-vault-head">
+                            <span>WAYSTONE ARCHIVES · LOAD SAVE</span>
+                            <span id="menuSaveBadge" class="ld-badge">LOCAL VAULT</span>
+                        </div>
+                        <div id="menuSaveVault" class="ld-save-vault"></div>
+                    </div>
+                    <div class="ld-lore-card">
+                        <div class="ld-lore-tag">SOLAR RESONATOR TELEMETRY · PROPHECY</div>
+                        <p id="menuLoreText">Traverse 16 interconnected realms, master 32 Magical Artifacts &amp; movement powers, and decide whether to spare or vanquish 25 Guardians before Day 1 ends.</p>
+                    </div>
+                </aside>
+            </div>
         </div>
 
         <!-- Gameplay HUD -->
@@ -78,7 +111,7 @@
 
             <!-- Bottom Loadout Bar -->
             <div class="hud-bottom">
-                <div class="controls-mini"><span><kbd>Shift</kbd> Dodge</span><span><kbd>F</kbd> Block / Parry</span><span><kbd>1–6</kbd> Abilities</span><span><kbd>E</kbd> Interact</span></div>
+                <div class="controls-mini"><span><kbd>Shift</kbd> Dash</span><span><kbd>X</kbd> Crystal</span><span><kbd>F</kbd> Parry</span><span><kbd>G</kbd>/<kbd>U</kbd> Artifact</span><span><kbd>E</kbd> Interact</span></div>
                 <button type="button" class="slot-box weapon-slot" id="hudWeaponSlot" title="Switch equipped weapon (R)">
                     <canvas id="hudWeaponIcon" width="64" height="64" aria-hidden="true"></canvas>
                     <span class="slot-info"><span class="slot-type">Weapon · J / K / L</span><span id="hudWeaponName" class="slot-label">Rustblade</span></span><kbd class="slot-key">R</kbd>
@@ -86,6 +119,10 @@
                 <button type="button" class="slot-box resonator-slot" id="hudResonatorSlot" title="Cast Solar Resonator (Q); select ability with 1–6">
                     <canvas id="hudResonatorOrb" width="64" height="64" aria-hidden="true"></canvas>
                     <span class="slot-info"><span class="slot-type">Solar resonator</span><span id="hudResonatorName" class="slot-label">Solar Burst</span></span><kbd class="slot-key">Q</kbd>
+                </button>
+                <button type="button" class="slot-box artifact-slot" id="hudArtifactSlot" title="Trigger Active Artifact (G); cycle with U">
+                    <canvas id="hudArtifactIcon" width="64" height="64" aria-hidden="true"></canvas>
+                    <span class="slot-info"><span class="slot-type">Artifact · U Cycle</span><span id="hudArtifactName" class="slot-label">None Equipped</span></span><kbd class="slot-key">G</kbd>
                 </button>
                 <button type="button" class="slot-box potion-slot" id="hudPotionSlot" title="Use healing potion (H)">
                     <canvas id="hudPotionIcon" width="64" height="64" aria-hidden="true"></canvas>
@@ -131,7 +168,11 @@
 
     <!-- Data Modules -->
     <script src="src/data/items-data.js"></script>
+    <script src="src/data/artifacts-data.js"></script>
     <script src="src/data/world-data.js"></script>
+    <script src="src/data/world-expansion-data.js"></script>
+    <script src="src/data/enemies-data.js"></script>
+    <script src="src/data/bosses-data.js"></script>
     <script src="src/data/quests-data.js"></script>
     <script src="src/data/companions-data.js"></script>
     <script src="src/data/dialogue-data.js"></script>

@@ -1,6 +1,36 @@
 window.LD = window.LD || {};
 
 LD.Bosses = (() => {
+    // Each encounter gets its own three-phase attack language. Shared primitives
+    // keep the controls readable while the patterns, spacing, and safe responses vary.
+    const ATTACK_POOLS = {
+        argos: [['heavy_slash', 'shockwave'], ['heavy_slash', 'blade_rain', 'shockwave'], ['blade_rain', 'shockwave', 'core_blast']],
+        forgotten_king: [['heavy_slash', 'blade_rain'], ['blade_rain', 'shockwave', 'heavy_slash'], ['blade_rain', 'core_blast', 'dive_strike']],
+        overgrown_behemoth: [['root_sweep', 'summon_minion'], ['root_sweep', 'shockwave', 'summon_minion'], ['root_sweep', 'blade_rain', 'summon_minion']],
+        crystal_guardian: [['crystal_fan', 'crystal_spikes'], ['crystal_fan', 'crystal_spikes', 'core_blast'], ['crystal_spikes', 'crystal_fan', 'solar_wave']],
+        archive_curator: [['ink_mirror', 'teleport_strike'], ['ink_mirror', 'illusions', 'summon_minion'], ['ink_mirror', 'illusions', 'blade_rain']],
+        solara: [['fire_volley', 'dive_strike'], ['fire_volley', 'solar_wave', 'dive_strike'], ['fire_volley', 'solar_wave', 'dive_strike', 'summon_minion']],
+        ash_warlord: [['cinder_charge', 'heavy_slash'], ['cinder_charge', 'shockwave', 'heavy_slash'], ['cinder_charge', 'shockwave', 'fire_volley']],
+        clockwork_titan: [['gear_spiral', 'summon_minion'], ['gear_spiral', 'shockwave', 'summon_minion'], ['gear_spiral', 'laser_lattice', 'summon_minion']],
+        frost_matriarch: [['icicle_line', 'ice_wave'], ['icicle_line', 'ice_wave', 'dive_strike'], ['icicle_line', 'ice_wave', 'solar_wave']],
+        nyx: [['shadow_bolt', 'void_well'], ['shadow_bolt', 'void_well', 'illusions'], ['void_well', 'illusions', 'teleport_strike']],
+        hollow_executioner: [['blink_combo', 'shadow_bolt'], ['blink_combo', 'teleport_strike', 'shadow_bolt'], ['blink_combo', 'void_well', 'teleport_strike']],
+        solar_architect: [['laser_lattice', 'laser_sweep'], ['laser_lattice', 'laser_sweep', 'core_blast'], ['laser_lattice', 'containment_grid', 'laser_sweep']],
+        abyssal_monarch: [['void_well', 'gravity_ring'], ['void_well', 'gravity_ring', 'shadow_bolt'], ['void_well', 'gravity_ring', 'illusions', 'solar_wave']],
+        solaris_vessel: [['containment_grid', 'core_blast'], ['containment_grid', 'laser_sweep', 'summon_minion'], ['containment_grid', 'laser_lattice', 'core_blast', 'summon_minion']],
+        first_light: [['constellation', 'laser_lattice'], ['constellation', 'gravity_ring', 'solar_wave'], ['constellation', 'gravity_ring', 'laser_lattice', 'solar_wave']],
+        moss_alpha: [['root_sweep', 'dive_strike'], ['root_sweep', 'shockwave', 'dive_strike'], ['root_sweep', 'blade_rain', 'dive_strike']],
+        royal_thornguard: [['heavy_slash', 'root_sweep'], ['heavy_slash', 'root_sweep', 'shockwave'], ['heavy_slash', 'root_sweep', 'blade_rain']],
+        prism_colossus: [['crystal_fan', 'crystal_spikes'], ['crystal_fan', 'crystal_spikes', 'core_blast'], ['crystal_spikes', 'crystal_fan', 'laser_sweep']],
+        ink_wraith: [['ink_mirror', 'shadow_bolt'], ['ink_mirror', 'illusions', 'shadow_bolt'], ['ink_mirror', 'illusions', 'void_well']],
+        cinder_hound_lord: [['cinder_charge', 'fire_volley'], ['cinder_charge', 'shockwave', 'fire_volley'], ['cinder_charge', 'solar_wave', 'fire_volley']],
+        gear_warden: [['gear_spiral', 'heavy_slash'], ['gear_spiral', 'shockwave', 'heavy_slash'], ['gear_spiral', 'laser_lattice', 'shockwave']],
+        glacial_knight: [['icicle_line', 'heavy_slash'], ['icicle_line', 'ice_wave', 'heavy_slash'], ['icicle_line', 'ice_wave', 'dive_strike']],
+        rooftop_duelist: [['blink_combo', 'dive_strike'], ['blink_combo', 'shadow_bolt', 'dive_strike'], ['blink_combo', 'teleport_strike', 'void_well']],
+        last_astronomer: [['gravity_ring', 'constellation'], ['gravity_ring', 'constellation', 'laser_lattice'], ['gravity_ring', 'constellation', 'containment_grid']],
+        void_seraph: [['void_well', 'fire_volley'], ['void_well', 'gravity_ring', 'fire_volley'], ['void_well', 'gravity_ring', 'constellation']]
+    };
+
     const CONFIG = {
         argos: {
             id: 'argos',
@@ -299,32 +329,19 @@ LD.Bosses = (() => {
     function chooseAttack() {
         const b = active;
         b.stateTimer = (b.nearlyDead ? 2.2 : Math.max(0.9, 1.9 - b.phase * 0.35));
-
-        if (b.id === 'argos' || b.id === 'ash_warlord' || b.id === 'royal_thornguard') {
-            const pool = b.phase === 1 ? ['heavy_slash', 'shockwave'] : ['heavy_slash', 'shockwave', 'core_blast', 'dive_strike'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.58);
-        } else if (b.id === 'solara' || b.id === 'frost_matriarch' || b.id === 'glacial_knight') {
-            const pool = b.phase === 1 ? ['fire_volley', 'dive_strike'] : ['fire_volley', 'dive_strike', 'solar_wave', 'summon_minion'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.58);
-        } else if (b.id === 'nyx' || b.id === 'hollow_executioner' || b.id === 'abyssal_monarch' || b.id === 'rooftop_duelist' || b.id === 'ink_wraith') {
-            const pool = b.phase === 1 ? ['shadow_bolt', 'teleport_strike']
-                : (b.phase === 2 ? ['shadow_bolt', 'teleport_strike', 'illusions'] : ['shadow_bolt', 'shockwave', 'solar_wave', 'teleport_strike']);
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.54);
-        } else if (b.id === 'forgotten_king' || b.id === 'overgrown_behemoth' || b.id === 'archive_curator' || b.id === 'clockwork_titan') {
-            const pool = b.phase === 1 ? ['heavy_slash', 'core_blast', 'summon_minion'] : ['heavy_slash', 'shockwave', 'core_blast', 'summon_minion'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.58);
-        } else if (b.id === 'solar_architect' || b.id === 'first_light' || b.id === 'crystal_guardian' || b.id === 'last_astronomer') {
-            const pool = b.phase === 1 ? ['fire_volley', 'core_blast'] : ['fire_volley', 'solar_wave', 'laser_sweep', 'teleport_strike'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.62);
-        } else {
-            const pool = ['core_blast', 'shockwave', 'fire_volley'];
-            queueAttack(pool[Math.floor(Math.random() * pool.length)], 0.56);
-        }
+        const phases = ATTACK_POOLS[b.id] || [['heavy_slash', 'core_blast'], ['shockwave', 'core_blast'], ['shockwave', 'solar_wave']];
+        const pool = phases[Math.min(b.phase - 1, phases.length - 1)];
+        const choices = pool.length > 1 ? pool.filter(kind => kind !== b.lastAttack) : pool;
+        const kind = choices[Math.floor(Math.random() * choices.length)];
+        b.lastAttack = kind;
+        queueAttack(kind, b.phase === 1 ? 0.68 : b.phase === 2 ? 0.58 : 0.5);
     }
 
     function queueAttack(kind, warnSec) {
         active.pendingAttack = kind;
         active.warnTimer = warnSec;
+        active.attackAimX = LD.Player.x + LD.Player.w / 2;
+        active.attackAimY = LD.Player.y + LD.Player.h / 2;
         if (active.nearlyDead) return;
         const labels = {
             heavy_slash: 'WARNING: Heavy Cleave!',
@@ -337,7 +354,22 @@ LD.Bosses = (() => {
             teleport_strike: 'WARNING: Shadow Blink Strike!',
             illusions: 'WARNING: Shadow Illusions!',
             summon_minion: 'WARNING: Summoning Reinforcements!',
-            laser_sweep: 'WARNING: Celestial Beam Barrage!'
+            laser_sweep: 'WARNING: Celestial Beam Barrage!',
+            blade_rain: 'WARNING: Royal Blades Incoming â€” Move!',
+            root_sweep: 'WARNING: Briar Sweep â€” Jump!',
+            crystal_fan: 'WARNING: Refracted Shards â€” Dodge!',
+            crystal_spikes: 'WARNING: Crystal Spires â€” Move!',
+            ink_mirror: 'WARNING: Mirrored Ink Bolts â€” Break the Line!',
+            cinder_charge: 'WARNING: Cinder Charge â€” Evade!',
+            gear_spiral: 'WARNING: Gear Spiral â€” Find a Gap!',
+            icicle_line: 'WARNING: Falling Rime â€” Move!',
+            ice_wave: 'WARNING: Glacial Wave â€” Jump!',
+            void_well: 'WARNING: Converging Void â€” Break Away!',
+            blink_combo: 'WARNING: Executioner Blink â€” Turn and Dodge!',
+            laser_lattice: 'WARNING: Orrery Lattice â€” Change Height!',
+            containment_grid: 'WARNING: Containment Columns â€” Move!',
+            constellation: 'WARNING: Star Pattern â€” Find a Gap!',
+            gravity_ring: 'WARNING: Falling Star Ring â€” Keep Moving!'
         };
         active.telegraph = labels[kind] || 'WARNING!';
     }
@@ -400,6 +432,105 @@ LD.Bosses = (() => {
             for (let i = -2; i <= 2; i++) {
                 LD.Engine.spawnProjectile({ x: cx, y: cy - 10, vx: b.facing * 430, vy: i * 95, r: 8, dmg: 18 + b.phase * 3, team: 'enemy', life: 1.8, color: '#fef08a' });
             }
+        } else if (kind === 'blade_rain' || kind === 'icicle_line' || kind === 'containment_grid') {
+            LD.Audio.playSFX(kind === 'blade_rain' ? 'heavy' : 'solar');
+            const spacing = kind === 'containment_grid' ? 100 : 68;
+            const count = kind === 'containment_grid' ? 3 : 5;
+            const startX = Math.max(45, Math.min(LD.World.region.width - 45, b.attackAimX || pCx));
+            for (let i = 0; i < count; i++) {
+                const offset = (i - (count - 1) / 2) * spacing;
+                LD.Engine.spawnProjectile({
+                    x: Math.max(36, Math.min(LD.World.region.width - 36, startX + offset)),
+                    y: kind === 'blade_rain' ? 24 : 30,
+                    vx: 0,
+                    vy: kind === 'containment_grid' ? 560 : 470 + (i % 2) * 55,
+                    r: kind === 'containment_grid' ? 12 : 8,
+                    dmg: 16 + b.phase * 4,
+                    team: 'enemy', life: 1.3, color: kind === 'blade_rain' ? '#facc15' : kind === 'icicle_line' ? '#bae6fd' : '#fef08a'
+                });
+            }
+        } else if (kind === 'crystal_spikes') {
+            LD.Audio.playSFX('heavy');
+            LD.Engine.addShake(4, 0.16);
+            const startX = Math.max(70, Math.min(LD.World.region.width - 70, b.attackAimX || pCx));
+            for (const offset of [-120, -40, 40, 120]) {
+                LD.Engine.spawnProjectile({
+                    x: Math.max(45, Math.min(LD.World.region.width - 45, startX + offset)),
+                    y: LD.World.region.groundY - 12,
+                    vx: 0, vy: -430, r: 12, dmg: 20 + b.phase * 4,
+                    team: 'enemy', life: 1.15, color: '#7dd3fc'
+                });
+            }
+        } else if (kind === 'root_sweep' || kind === 'ice_wave') {
+            LD.Audio.playSFX('heavy');
+            LD.Engine.addShake(5, 0.18);
+            const color = kind === 'root_sweep' ? '#4ade80' : '#7dd3fc';
+            const count = b.phase + 2;
+            for (let i = 0; i < count; i++) {
+                LD.Engine.spawnProjectile({
+                    x: cx + b.facing * i * 58,
+                    y: LD.World.region.groundY - 14,
+                    vx: b.facing * (kind === 'ice_wave' ? 410 : 350), vy: 0,
+                    r: kind === 'ice_wave' ? 11 : 13,
+                    dmg: 16 + b.phase * 4, team: 'enemy', life: 1.6, color
+                });
+            }
+        } else if (kind === 'crystal_fan' || kind === 'ink_mirror') {
+            LD.Audio.playSFX(kind === 'crystal_fan' ? 'solar' : 'bow');
+            const aim = Math.atan2((b.attackAimY || pCy) - cy, (b.attackAimX || pCx) - cx);
+            const count = kind === 'crystal_fan' ? 5 + b.phase : 3 + b.phase * 2;
+            const spread = kind === 'crystal_fan' ? 0.22 : 0.15;
+            const color = kind === 'crystal_fan' ? '#7dd3fc' : '#818cf8';
+            for (let i = 0; i < count; i++) {
+                const angle = aim + (i - (count - 1) / 2) * spread;
+                const speed = kind === 'ink_mirror' && i % 2 ? 275 : 345;
+                LD.Engine.spawnProjectile({ x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 7, dmg: 15 + b.phase * 3, team: 'enemy', life: 2.4, color });
+            }
+        } else if (kind === 'cinder_charge' || kind === 'blink_combo') {
+            LD.Audio.playSFX(kind === 'cinder_charge' ? 'heavy' : 'dodge');
+            const arMin = b.arena ? b.arena.minX : 40;
+            const arMax = (b.arena ? b.arena.maxX : LD.World.region.width - 40) - b.w;
+            const oldX = b.x;
+            const targetX = b.attackAimX || pCx;
+            b.facing = targetX >= cx ? 1 : -1;
+            b.x = Math.max(arMin, Math.min(arMax, targetX - b.facing * (kind === 'blink_combo' ? 86 : 132)));
+            LD.Engine.spawnBurst(oldX + b.w / 2, cy, kind === 'cinder_charge' ? '#fb923c' : '#a855f7', 14, 180);
+            LD.Engine.spawnBurst(b.x + b.w / 2, cy, kind === 'cinder_charge' ? '#fb923c' : '#a855f7', 16, 200);
+            const reach = kind === 'blink_combo' ? 100 : 128;
+            if (Math.abs(pCx - (b.x + b.w / 2)) < reach && Math.abs(pCy - cy) < 82) p.takeDamage((kind === 'blink_combo' ? 21 : 24) + b.phase * 4, b.facing);
+            if (kind === 'cinder_charge') {
+                for (let i = 0; i < 3; i++) LD.Engine.spawnProjectile({ x: b.x + b.w / 2 + b.facing * (40 + i * 42), y: LD.World.region.groundY - 12, vx: b.facing * 300, vy: 0, r: 8, dmg: 13 + b.phase * 3, team: 'enemy', life: 1.1, color: '#fb923c' });
+            }
+        } else if (kind === 'gear_spiral' || kind === 'gravity_ring' || kind === 'constellation') {
+            LD.Audio.playSFX('solar');
+            const count = kind === 'constellation' ? 8 + b.phase * 2 : kind === 'gear_spiral' ? 8 : 6 + b.phase;
+            const rotation = kind === 'gear_spiral' ? b.animTime * 0.65 : kind === 'gravity_ring' ? Math.PI / count : 0;
+            const color = kind === 'gear_spiral' ? '#f59e0b' : kind === 'gravity_ring' ? '#a78bfa' : '#fff1a8';
+            for (let i = 0; i < count; i++) {
+                const angle = rotation + Math.PI * 2 * i / count;
+                const speed = kind === 'constellation' && i % 2 ? 360 : 270;
+                LD.Engine.spawnProjectile({
+                    x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    gravity: kind === 'gravity_ring' ? 180 : 0,
+                    r: kind === 'gear_spiral' ? 8 : 7, dmg: 14 + b.phase * 3,
+                    team: 'enemy', life: 2.2, color
+                });
+            }
+        } else if (kind === 'void_well') {
+            LD.Audio.playSFX('bow');
+            const aim = Math.atan2((b.attackAimY || pCy) - cy, (b.attackAimX || pCx) - cx);
+            for (let i = -1; i <= 1; i++) {
+                const angle = aim + i * 0.34;
+                LD.Engine.spawnProjectile({ x: cx, y: cy, vx: Math.cos(angle) * 245, vy: Math.sin(angle) * 245, r: 13, dmg: 20 + b.phase * 3, team: 'enemy', life: 3, color: '#7c3aed' });
+            }
+        } else if (kind === 'laser_lattice') {
+            LD.Audio.playSFX('solar');
+            const dir = pCx >= (b.arena.minX + b.arena.maxX) / 2 ? 1 : -1;
+            const x = dir > 0 ? b.arena.minX + 8 : b.arena.maxX - 8;
+            const heights = [LD.World.region.groundY - 62, LD.World.region.groundY - 170, LD.World.region.groundY - 278];
+            heights.slice(0, b.phase + 1).forEach((y, i) => {
+                LD.Engine.spawnProjectile({ x, y, vx: dir * 360, vy: 0, r: 9, dmg: 18 + b.phase * 3, team: 'enemy', life: 2.4, color: i === 1 ? '#facc15' : '#fef08a' });
+            });
         }
     }
 
@@ -533,6 +664,45 @@ LD.Bosses = (() => {
             ctx.beginPath();
             ctx.arc(active.x + active.w / 2, active.y + active.h / 2, 62 + Math.sin(active.animTime * 20) * 6, 0, Math.PI * 2);
             ctx.stroke();
+
+            const kind = active.pendingAttack;
+            const ground = LD.World.region.groundY;
+            const aimX = active.attackAimX || active.x + active.w / 2;
+            ctx.save();
+            ctx.globalAlpha = 0.24 + Math.sin(active.animTime * 24) * 0.06;
+            ctx.fillStyle = '#ff4d4d';
+            ctx.strokeStyle = '#ff7b72';
+            if (kind === 'blade_rain' || kind === 'icicle_line' || kind === 'containment_grid') {
+                const spacing = kind === 'containment_grid' ? 100 : 68;
+                const count = kind === 'containment_grid' ? 3 : 5;
+                for (let i = 0; i < count; i++) {
+                    const x = aimX + (i - (count - 1) / 2) * spacing;
+                    ctx.fillRect(x - 8, 24, 16, ground - 24);
+                }
+            } else if (kind === 'root_sweep' || kind === 'ice_wave') {
+                ctx.fillRect(0, ground - 21, LD.World.region.width, 16);
+            } else if (kind === 'laser_lattice') {
+                for (const y of [ground - 62, ground - 170, ground - 278]) ctx.fillRect(0, y - 5, LD.World.region.width, 10);
+            } else if (kind === 'cinder_charge' || kind === 'blink_combo') {
+                ctx.setLineDash([12, 9]);
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(active.x + active.w / 2, active.y + active.h / 2);
+                ctx.lineTo(aimX, active.y + active.h / 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else if (kind === 'crystal_spikes') {
+                for (const offset of [-120, -40, 40, 120]) {
+                    const x = aimX + offset;
+                    ctx.beginPath();
+                    ctx.moveTo(x - 13, ground - 8);
+                    ctx.lineTo(x, ground - 48);
+                    ctx.lineTo(x + 13, ground - 8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
         }
         {
             const progress = Math.floor(active.damageSinceAct || 0);

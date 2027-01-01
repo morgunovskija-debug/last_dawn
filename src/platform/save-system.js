@@ -28,11 +28,14 @@ LD.SaveSystem = (() => {
                 stamina: Math.round(p.stamina),
                 solar: Math.round(p.solar),
                 unlockedAbilities: [...p.unlockedAbilities],
+                unlockedMovement: [...(p.unlockedMovement || [])],
                 activeAbilityIdx: p.activeAbilityIdx
             },
             inventory: {
                 items: JSON.parse(JSON.stringify(LD.Inventory.items)),
                 equipped: { ...LD.Inventory.equipped },
+                artifactLevels: { ...(LD.Inventory.state.artifactLevels || {}) },
+                activeArtifactSlot: LD.Inventory.state.activeArtifactSlot || 'artifact1',
                 shards: LD.Inventory.shards,
                 documents: [...LD.Inventory.documents]
             },
@@ -55,7 +58,8 @@ LD.SaveSystem = (() => {
                 corruption: w.corruption,
                 openedChests: [...w.openedChests],
                 activatedMechanisms: [...w.activatedMechanisms],
-                resolvedEnemies: [...w.resolvedEnemies]
+                resolvedEnemies: [...w.resolvedEnemies],
+                brokenWalls: [...(w.brokenWalls || [])]
             }
         };
     }
@@ -115,7 +119,13 @@ LD.SaveSystem = (() => {
 
         // Restore Inventory
         LD.Inventory.state.items = data.inventory.items || [];
-        LD.Inventory.state.equipped = data.inventory.equipped || {};
+        LD.Inventory.state.equipped = {
+            weapon: null, helmet: null, chest: null, gloves: null, boots: null,
+            amulet: null, ring: null, artifact1: null, artifact2: null, artifact3: null, artifact4: null,
+            ...(data.inventory.equipped || {})
+        };
+        LD.Inventory.state.artifactLevels = data.inventory.artifactLevels || {};
+        LD.Inventory.state.activeArtifactSlot = data.inventory.activeArtifactSlot || 'artifact1';
         LD.Inventory.state.shards = data.inventory.shards || 0;
         LD.Inventory.state.documents = data.inventory.documents || [];
 
@@ -135,6 +145,7 @@ LD.SaveSystem = (() => {
         w.openedChests = data.world.openedChests || [];
         w.activatedMechanisms = data.world.activatedMechanisms || [];
         w.resolvedEnemies = data.world.resolvedEnemies || [];
+        w.brokenWalls = data.world.brokenWalls || [];
 
         // Restore Quests
         LD.Quests.state.active = (data.quests && data.quests.active) || {};
@@ -150,6 +161,7 @@ LD.SaveSystem = (() => {
         p.skillPoints = data.player.skillPoints || 0;
         p.skills = { vigor: 0, mastery: 0, resonatorFlow: 0, ironWill: 0, ...data.player.skills };
         p.unlockedAbilities = data.player.unlockedAbilities || ['solar_burst', 'energy_absorb', 'ancient_pulse'];
+        p.unlockedMovement = Array.isArray(data.player.unlockedMovement) ? data.player.unlockedMovement : [];
         p.activeAbilityIdx = data.player.activeAbilityIdx || 0;
         p.dead = false;
         p.recalcStats();
