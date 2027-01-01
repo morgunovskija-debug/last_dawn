@@ -186,6 +186,21 @@ LD.Artifacts = (() => {
                 LD.UI.toast('FIRST LIGHT SMITE!');
                 break;
             }
+            case 'votive_ward': {
+                const radius = 150 + tier * 20;
+                const projectiles = LD.Engine.state.projectiles || [];
+                for (let i = projectiles.length - 1; i >= 0; i--) {
+                    const shot = projectiles[i];
+                    if (shot.team !== 'player' && Math.hypot(shot.x - cx, shot.y - cy) <= radius) projectiles.splice(i, 1);
+                }
+                p.invulnTimer = Math.max(p.invulnTimer, 0.65 + tier * 0.18);
+                p.shieldTimer = Math.max(p.shieldTimer, 2.2 + tier * 0.6);
+                p.heal(10 + tier * 5);
+                LD.Engine.spawnBurst(cx, cy, '#c4b5fd', 24, 200);
+                LD.Audio.playSFX('solar');
+                LD.UI.toast('The Votive Seal rings. Hostile shots fade inside its quiet ward.');
+                break;
+            }
         }
         LD.Audio.playSFX('resonator');
         return true;

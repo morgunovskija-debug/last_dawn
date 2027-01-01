@@ -225,6 +225,13 @@ LD.ARTIFACTS_DATA = {
         uniqueEffect: 'dawn_cataclysm', color: '#fffbeb',
         desc: 'Active [G]: Calls down a blinding pillar of First Light that smites all nearby foes and purifies hazards.',
         lore: 'Awarded only to those who overcome the First Light itself.'
+    },
+    art_first_vow: {
+        id: 'art_first_vow', name: 'The Votive Seal', type: 'artifact', rarity: 'legendary',
+        active: true, cooldown: 12, solarCost: 24, upgradable: true, maxTier: 3, stats: { hpMax: 35, def: 8, solarMax: 15 },
+        uniqueEffect: 'votive_ward', color: '#c4b5fd',
+        desc: 'Active [G]: Rings a quiet ward that clears nearby hostile shots, steadies you against harm, and restores a little health.',
+        lore: 'Not a key, but proof that someone listened before choosing. The final console recognizes its bearer as a witness.'
     }
 };
 

@@ -9,15 +9,15 @@ LD.ExplorationUI = (() => {
     function renderMap(body) {
         const wrap = root(body, 'exploration-map');
         let selectedRegion = LD.World.state.currentRegionId;
-        const filters = new Set(['quest', 'portal', 'chest', 'sites', 'unvisited']);
+        const filters = new Set(['quest', 'route', 'boss', 'chest', 'sites', 'unvisited']);
         function draw() {
             wrap.innerHTML = '';
             const reg = LD.REGIONS[selectedRegion], w = LD.World.state;
             const section = document.createElement('div');section.className = 'card regional-atlas';
             const weather = LD.Weather.conditions(selectedRegion, w.stormTimer);
-            section.innerHTML = `<h3>${escape(reg.name)}</h3><p class="small-note">${escape(weather.kind)} · Select a marker to inspect it. Gold stars show unfinished quest objectives.</p>`;
+            section.innerHTML = `<h3>${escape(reg.name)}</h3><p class="small-note">Weather: ${escape(weather.kind)}. Follow roads, stairs, and tunnels to travel. The atlas records places you have reached. Gold stars mark unfinished objectives.</p>`;
             const bar = document.createElement('div');bar.className = 'map-filters';
-            for (const [id, label] of [['quest', 'Quest'], ['portal', 'Portals'], ['chest', 'Chests'], ['sites', 'Runes & people'], ['unvisited', 'Unvisited ?']]) {
+            for (const [id, label] of [['quest', 'Quest'], ['route', 'Routes'], ['boss', 'Bosses'], ['chest', 'Chests'], ['sites', 'Runes & people'], ['unvisited', 'Unvisited ?']]) {
                 const button = document.createElement('button');button.className = 'btn btn-small';button.textContent = label;
                 button.setAttribute('aria-pressed', String(filters.has(id)));
                 button.onclick = () => { filters.has(id) ? filters.delete(id) : filters.add(id);draw(); };bar.appendChild(button);
@@ -29,16 +29,16 @@ LD.ExplorationUI = (() => {
                 const platform = document.createElement('span');platform.className = 'map-platform';
                 Object.assign(platform.style, { left: pl.x / reg.width * 100 + '%', top: pl.y / reg.height * 100 + '%', width: pl.w / reg.width * 100 + '%' });map.appendChild(platform);
             }
-            const detail = document.createElement('p');detail.className = 'map-marker-detail small-note';detail.textContent = 'P Portal · C Chest · R Rune · L Lore · N Person · ? Unvisited · @ You';
+            const detail = document.createElement('p');detail.className = 'map-marker-detail small-note';detail.textContent = 'Route > | Boss B | Chest C | Rune R | Lore L | Person N | Unknown ? | You @';
             for (const point of [...LD.Journal.points(selectedRegion), ...LD.Journal.objectiveTargets(selectedRegion)]) {
-                const category = ['quest', 'portal', 'chest'].includes(point.kind) ? point.kind : 'sites';
+                const category = ['quest', 'route', 'boss', 'chest'].includes(point.kind) ? point.kind : 'sites';
                 if (!filters.has(category) || (!point.discovered && !filters.has('unvisited'))) continue;
                 const marker = document.createElement('button');marker.type = 'button';
                 marker.className = `map-marker marker-${point.kind}${point.complete ? ' complete' : ''}${point.discovered ? '' : ' unvisited'}`;
                 marker.style.left = Math.max(2, Math.min(98, point.x / reg.width * 100)) + '%';
                 marker.style.top = Math.max(5, Math.min(91, point.y / reg.height * 100)) + '%';
-                marker.textContent = !point.discovered ? '?' : point.kind === 'quest' ? '*' : ({portal:'P',chest:'C',mechanism:'R',lore:'L',npc:'N'}[point.kind] || '?');
-                const text = point.discovered ? point.label + (point.complete ? ' — completed' : point.locked ? ' — locked: resolve its gate requirement' : '') : 'Unvisited location — approach it to identify';
+                marker.textContent = !point.discovered ? '?' : point.kind === 'quest' ? '*' : ({route:'>',boss:'B',chest:'C',mechanism:'R',lore:'L',npc:'N'}[point.kind] || '?');
+                const text = point.discovered ? point.label + (point.complete ? ' — completed' : point.locked ? ' — locked: find the required route or ability' : '') : 'Unvisited location — approach it to identify';
                 marker.title = text;marker.setAttribute('aria-label', text);
                 marker.onclick = () => {detail.textContent = text;};map.appendChild(marker);
             }
@@ -54,11 +54,9 @@ LD.ExplorationUI = (() => {
                 const card = document.createElement('div');card.className = `card map-card${unlocked ? '' : ' locked'}${current ? ' current' : ''}`;
                 card.innerHTML = `<img class="map-preview" src="${LD.Art.backgroundUrl(region.id)}" alt="" loading="lazy"><h4>${escape(region.name)}</h4>
                     <p class="small-note">${unlocked ? `${known}/${points.length} locations identified` : 'Unvisited region'} · ${LD.Journal.objectiveTargets(region.id).length} quest goals</p>`;
-                const inspect = document.createElement('button');inspect.className = 'btn btn-small';inspect.textContent = 'Inspect';inspect.disabled = !unlocked;
+                const inspect = document.createElement('button');inspect.className = 'btn btn-small';inspect.textContent = current ? 'Current Area' : unlocked ? 'Inspect Chart' : 'Uncharted';inspect.disabled = !unlocked;
                 inspect.onclick = () => {selectedRegion = region.id;draw();};card.appendChild(inspect);
-                const travel = document.createElement('button');travel.className = 'btn btn-small btn-primary';travel.textContent = current ? 'Here' : 'Fast Travel';
-                travel.disabled = !unlocked || current || !!LD.Bosses.active || LD.Player.dead;
-                travel.onclick = () => {LD.UI.closeModal();LD.World.loadRegion(region.id);};card.appendChild(travel);grid.appendChild(card);
+                grid.appendChild(card);
             }
             wrap.appendChild(grid);
         }

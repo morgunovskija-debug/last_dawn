@@ -270,15 +270,39 @@ LD.ITEMS = {
     },
     doc_lab_warning: {
         id: 'doc_lab_warning', name: 'Lab Memo: 7-Day Collapse', type: 'document', rarity: 'uncommon',
-        stackable: false, desc: 'Observatory telemetry: Stellar shell containment failing. Estimated detonation: 7 days.'
+        stackable: false, desc: 'SECTOR-09, last shift. The alarm says the shell will fail in seven days. It does not say what happens after.\n\nI asked the model to run without the Architect assumptions. The result was not an explosion. It was a door opening. Someone has been answering the test pings from inside the sun.'
     },
     doc_sun_birth: {
         id: 'doc_sun_birth', name: 'Log 01: The Forged Star', type: 'document', rarity: 'uncommon',
-        stackable: false, desc: 'Ancient tablet detailing how the First Civilization built a stellar cage.'
+        stackable: false, desc: 'Mara Veyra, first winter of the Orrery. We called it a star because the council would not build a prison for a voice.\n\nIt answered the first signal with the names of everyone in the room. Architect Soryn wanted to shut the machine down. I told him we could teach the light to sleep. That was the first lie we made together.'
     },
     doc_prisoner: {
         id: 'doc_prisoner', name: 'Log 07: What Sleeps Inside', type: 'document', rarity: 'rare',
-        stackable: false, desc: 'Warning etched in obsidian: the crimson flares are not decay—they are claws.'
+        stackable: false, desc: 'The red flares are not claws. They are knuckles against a locked door.\n\nNyx is not the shadow cast by the prisoner. Nyx is the shadow that kept the prisoner from seeing us. When we fed the engine more light, we burned away its cover. Stop calling the dark our enemy.'
+    },
+    doc_rootledger: {
+        id: 'doc_rootledger', name: 'Root Ledger: Names Beneath the Green', type: 'document', rarity: 'rare',
+        stackable: false, desc: 'The canopy grew over the western stair in one night. We cut it back and found the old names still scratched into the roots: every keeper, every child, every person the court had ordered forgotten.\n\nThe forest was not reclaiming the kingdom. It was keeping the census.'
+    },
+    doc_priest_vigil: {
+        id: 'doc_priest_vigil', name: 'Vigil of the Last Priest', type: 'document', rarity: 'legendary',
+        stackable: false, desc: 'I hid the Votive Seal where the road narrows to a single leap. The seal is not a key for a lock. It is proof that someone came here, heard both sides, and chose to carry the cost.\n\nIf you have reached this nave, do not mistake my trial for a command to kill me. I have guarded the hinge for so long that I no longer know which side I am standing on.'
+    },
+    doc_archive_song: {
+        id: 'doc_archive_song', name: 'Scribe Oren: The Names We Kept', type: 'document', rarity: 'rare',
+        stackable: false, desc: 'A name is a small room a person can return to. The King ordered the Archive to preserve every name spoken beneath the red sky; he feared the prison would learn to wear our voices.\n\nWe copied the names anyway. Then the books began answering in voices of their own.'
+    },
+    doc_queen_letter: {
+        id: 'doc_queen_letter', name: 'A Letter Never Sent to the King', type: 'document', rarity: 'rare',
+        stackable: false, desc: 'You made peace with the dark and let the court call it treason. I understand why. The shadow asked only that we stop feeding the star with our dead.\n\nIf the people forget you, let the gardens remember: you chose a smaller, harder dawn over a beautiful lie.'
+    },
+    doc_mira_ledger: {
+        id: 'doc_mira_ledger', name: 'Mira - Evacuation Ledger', type: 'document', rarity: 'uncommon',
+        stackable: false, desc: 'South shelter: forty beds, fifty-three names. North lift: jammed again. The raiders took the batteries, but they left the medics alone.\n\nI keep writing down who made room for whom. When the sky goes red, people tell stories about kings. I want the next story to remember the ones who held the stairs.'
+    },
+    doc_architect_last_shift: {
+        id: 'doc_architect_last_shift', name: 'Architect: Last Shift', type: 'document', rarity: 'legendary',
+        stackable: false, desc: 'Soryn, final watch. The seal will not accept an override from its maker. We built it to answer a witness, not an owner.\n\nMara says the First Light is afraid. The King says fear does not excuse a cage. Nyx says the cage is already teaching the prisoner to hate us. I have no equation for a choice that belongs to all three.'
     }
 };
 

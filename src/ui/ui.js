@@ -943,14 +943,17 @@ LD.UI = (() => {
                 <h3 style="color:#e95b68">You Have Fallen</h3>
                 <p>The crimson light claims another wanderer—yet your Resonator pulses softly.</p>
                 <div style="display:flex;gap:12px;justify-content:center;margin-top:16px">
-                    <button class="btn btn-solar" id="btnRespawnHQ">Respawn at Headquarters</button>
+                    <button class="btn btn-solar" id="btnRespawnWaystone">Return to Last Waystone</button>
                     <button class="btn" id="btnLoadDeath">Load Last Save</button>
                 </div>
             </div>
         `;
-        document.getElementById('btnRespawnHQ').onclick = () => {
+        document.getElementById('btnRespawnWaystone').onclick = () => {
+            const checkpoint = LD.World.state.lastWaystone;
             LD.Player.fullRestore();
-            LD.World.loadRegion('hq', 740);
+            const regionId = checkpoint?.regionId || LD.World.state.currentRegionId;
+            const spawnX = checkpoint ? Math.max(30, checkpoint.x - 16) : LD.World.region?.spawn.x;
+            LD.World.loadRegion(regionId, spawnX);
             showGameUI();
         };
         document.getElementById('btnLoadDeath').onclick = () => {

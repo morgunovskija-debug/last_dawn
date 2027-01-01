@@ -8,6 +8,7 @@ LD.Journal = (() => {
         q_sun_phoenix: { visit_desert: ['ashen_desert', 'spawn'], boss_solara: ['ashen_desert', 'solara'] },
         q_devourer: { visit_caves: ['underground_kingdom', 'spawn'], boss_nyx: ['underground_kingdom', 'nyx'] },
         q_heart_dawn: { visit_city: ['city_last_light', 'spawn'], visit_heart: ['heart_of_sun', 'spawn'], boss_vessel: ['heart_of_sun', 'solaris_vessel'] },
+        q_last_vow: { find_votive_nave: ['crystal_caverns', 'cc_votive_altar'], boss_last_priest: ['crystal_caverns', 'cc_votive_altar'] },
         q_evacuation: { mira_report: ['city_last_light', 'commander_mira'] },
         q_argos_memory: { upgrade_defenses: ['hq', 'defenses'] },
         q_solara_harmony: { upgrade_reactor: ['hq', 'reactor'] }
@@ -56,10 +57,19 @@ LD.Journal = (() => {
             result.push({ id: object.id, kind, label, x: object.x, y: point.baseline,
                 discovered: found.includes(object.id) || complete, complete, locked });
         };
-        for (const portal of reg.interactables || []) if (portal.type === 'portal') {
-            const locked = !!((portal.requiresBoss && !w.flags[portal.requiresBoss + '_resolved']) || (portal.requiresFlag && !w.flags[portal.requiresFlag]));
-            add(portal, 'portal', portal.label, false, locked);
-        } else if (portal.type === 'lore') add(portal, 'lore', LD.ITEMS[portal.docId]?.name || portal.label, LD.Inventory.documents.includes(portal.docId));
+        for (const passage of reg.interactables || []) if (passage.type === 'passage') {
+            const locked = !!((passage.requiresBoss && !w.flags[passage.requiresBoss + '_resolved'])
+                || (passage.requiresFlag && !w.flags[passage.requiresFlag])
+                || (passage.requiresAbility && !LD.Player.hasMovement(passage.requiresAbility))
+                || (passage.requiresArtifact && !LD.Inventory.has(passage.requiresArtifact, 1)));
+            add(passage, 'route', passage.label, false, locked);
+        } else if (passage.type === 'lore') add(passage, 'lore', LD.ITEMS[passage.docId]?.name || passage.label, LD.Inventory.documents.includes(passage.docId));
+        for (const interactable of reg.interactables || []) if (interactable.type === 'boss_altar') {
+            const locked = !!((interactable.requiresBoss && !w.flags[interactable.requiresBoss + '_resolved'])
+                || (interactable.requiresAbility && !LD.Player.hasMovement(interactable.requiresAbility))
+                || (interactable.requiresArtifact && !LD.Inventory.has(interactable.requiresArtifact, 1)));
+            add(interactable, 'boss', interactable.label, !!w.flags[interactable.bossId + '_resolved'], locked);
+        }
         for (const chest of reg.chests || []) add(chest, 'chest', chest.isSecret ? 'Secret cache' : 'Treasure chest', w.openedChests.includes(chest.id));
         for (const mech of reg.mechanisms || []) add(mech, 'mechanism', mech.puzzleTitle || mech.label, w.activatedMechanisms.includes(mech.id));
         for (const npc of reg.npcs || []) if (!npc.requiresFlag || w.flags[npc.requiresFlag]) add(npc, 'npc', npc.name);

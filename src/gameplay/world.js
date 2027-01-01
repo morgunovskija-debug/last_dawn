@@ -1,8 +1,17 @@
 window.LD = window.LD || {};
 
 LD.World = (() => {
+    // Keep passage labels grounded in roads, stairs, lifts, and tunnels.
+    for (const region of Object.values(LD.REGIONS)) {
+        for (const passage of region.interactables || []) {
+            if (passage.type !== 'passage') continue;
+            passage.label = passage.label.replace(/^Portal:\s*/, 'Road to ').replace(/^Fast Transit:\s*/, 'Footpath to ');
+        }
+    }
+
     const state = {
         currentRegionId: 'solar_lab',
+        lastWaystone: { regionId: 'solar_lab', x: 110 },
         region: null,
         unlockedRegions: ['solar_lab'],
         flags: {},
@@ -49,6 +58,7 @@ LD.World = (() => {
         state.hazardCooldown = 0;
         state.nearbyInteractable = null;
         state.currentRegionId = 'solar_lab';
+        state.lastWaystone = { regionId: 'solar_lab', x: 110 };
         state.unlockedRegions = ['solar_lab'];
         state.flags = {};
         state.hqLevels = { workshop: 0, research: 0, training: 0, medical: 0, reactor: 0, archive: 0, defenses: 0 };
@@ -176,6 +186,7 @@ LD.World = (() => {
         for (const bw of (reg.breakableWalls || [])) {
             if (state.brokenWalls.includes(bw.id)) continue;
             if (!voidOnly && bw.requiresVoid) continue;
+            if (bw.requiresAbility && !LD.Player.hasMovement(bw.requiresAbility)) continue;
             const bwx = bw.x + bw.w / 2;
             const bwy = bw.y + bw.h / 2;
             if (Math.hypot(cx - bwx, cy - bwy) <= r + Math.max(bw.w, bw.h) * 0.5) {
@@ -249,7 +260,7 @@ LD.World = (() => {
             : kind === 'station' ? [88, 88] : kind === 'npc'
             ? (['argos_npc', 'solara_npc', 'nyx_npc'].includes(object.sprite) ? [144, 144]
                 : ['pip_npc', 'bzz7_npc'].includes(object.sprite) ? [48, 48] : [64, 64])
-            : object.type === 'portal' ? [96, 96] : [72, 72];
+            : object.type === 'passage' ? [72, 76] : [72, 72];
         const offset = { mechanism: 58, chest: 34, station: 52, npc: 64 }[kind] ?? 54;
         const baseline = surfaceY(object.x, object.y + offset, region);
         return { x: object.x, y: baseline - size[1] / 2, baseline, width: size[0], height: size[1] };
@@ -341,6 +352,7 @@ LD.World = (() => {
             const it = target.data;
             if (it.type === 'shrine') {
                 LD.Player.fullRestore();
+                state.lastWaystone = { regionId: state.currentRegionId, x: it.x };
                 LD.Audio.playSFX('solar');
                 LD.Engine.spawnBurst(it.x, it.y, '#54d68c', 18, 160);
                 LD.SaveSystem.autosave();
@@ -351,8 +363,19 @@ LD.World = (() => {
                 LD.UI.openPanel('hq');
             } else if (it.type === 'lore') {
                 LD.Inventory.unlockDocument(it.docId);
-                const doc = LD.Items.get(it.docId);
-                LD.UI.toast(`Recovered ${doc.name}`);
+                const doc = LD.Items.get(it.docId) || { name: it.label, desc: 'A fragment of the past, preserved in the stone around you.' };
+                LD.UI.openCustomModal(`MEMORY ECHO: ${doc.name}`, body => {
+                    const fragment = document.createElement('p');
+                    fragment.className = 'act-reply';
+                    fragment.textContent = doc.desc;
+                    fragment.style.whiteSpace = 'pre-line';
+                    fragment.style.lineHeight = '1.8';
+                    body.appendChild(fragment);
+                    const note = document.createElement('p');
+                    note.className = 'small-note';
+                    note.textContent = 'This memory is now preserved in your Architect Archives.';
+                    body.appendChild(note);
+                });
                 LD.Quests.onDocumentRead();
             } else if (it.type === 'lab_finale') {
                 if (!state.flags.lab_fix_1 || !state.flags.lab_fix_2 || !state.flags.lab_fix_3) {
@@ -375,9 +398,21 @@ LD.World = (() => {
                     LD.UI.toast(`Resolve ${it.requiresBoss.toUpperCase()} first before challenging this altar!`);
                     return true;
                 }
+                if (it.requiresAbility && !LD.Player.hasMovement(it.requiresAbility)) {
+                    LD.UI.toast(`The route is sealed. Learn ${it.requiresAbility.replace('_', ' ')} to reach this challenge.`);
+                    return true;
+                }
+                if (it.requiresArtifact && !LD.Inventory.has(it.requiresArtifact, 1)) {
+                    LD.UI.toast(`This challenge calls for ${LD.Items.get(it.requiresArtifact)?.name || 'a missing relic'}.`);
+                    return true;
+                }
                 if (state.flags[`${it.bossId}_resolved`]) {
                     LD.UI.toast('This guardian challenge has already been resolved.');
                     return true;
+                }
+                if (it.bossId === 'last_priest') {
+                    LD.Quests.start('q_last_vow', true);
+                    LD.Quests.completeObjective('q_last_vow', 'find_votive_nave');
                 }
                 LD.Bosses.spawn({
                     bossId: it.bossId,
@@ -386,7 +421,7 @@ LD.World = (() => {
                     spawnX: Math.min(state.region.width - 140, it.x + 260),
                     spawnY: it.y - 40
                 });
-            } else if (it.type === 'portal') {
+            } else if (it.type === 'passage') {
                 if (it.requiresBoss && !state.flags[`${it.requiresBoss}_resolved`]) {
                     LD.UI.toast(`Resolve ${it.requiresBoss.toUpperCase()} first (Spare or Defeat)!`);
                     return true;
@@ -399,11 +434,19 @@ LD.World = (() => {
                     LD.UI.toast(`Requires movement ability: ${it.requiresAbility.replace('_', ' ')}!`);
                     return true;
                 }
-                LD.Audio.playSFX('solar');
+                if (it.requiresArtifact && !LD.Inventory.has(it.requiresArtifact, 1)) {
+                    LD.UI.toast(`The passage is sealed. The ${LD.Items.get(it.requiresArtifact)?.name || 'required relic'} is missing.`);
+                    return true;
+                }
+                LD.Audio.playSFX('ui');
                 loadRegion(it.targetRegion, it.targetX);
             } else if (it.type === 'final_console') {
                 if (it.requiresBoss && !state.flags[`${it.requiresBoss}_resolved`]) {
                     LD.UI.toast('Resolve the Solaris Containment Vessel first!');
+                    return true;
+                }
+                if (it.requiresArtifact && !LD.Inventory.has(it.requiresArtifact, 1)) {
+                    LD.UI.toast('The console is waiting for the Votive Seal. Find the hidden keeper beneath the Crystal Caverns.');
                     return true;
                 }
                 LD.Dialogue.start('final_choice');
@@ -906,20 +949,47 @@ LD.World = (() => {
 
         // Interactables
         for (const it of reg.interactables || []) {
-            const propType = ['portal', 'shrine', 'crafting_bench', 'lore'].includes(it.type) ? it.type : 'terminal';
-            const propSize = it.type === 'portal' ? 96 : 72;
+            const propType = ['shrine', 'crafting_bench', 'lore'].includes(it.type) ? it.type : 'terminal';
+            const propSize = 72;
             const position = getObjectBounds(it, 'interactable');
-            if (LD.Art.drawProp(ctx, propType, it.x, position.baseline, propSize, propSize, time)) continue;
+            if (!['passage', 'boss_altar'].includes(it.type) && LD.Art.drawProp(ctx, propType, it.x, position.baseline, propSize, propSize, time)) continue;
             ctx.save();
-            const fallbackBottom = it.type === 'portal' ? 38 : it.type === 'lore' ? 18 : 28;
+            const fallbackBottom = it.type === 'lore' ? 18 : 28;
             ctx.translate(0, position.baseline - (it.y + fallbackBottom));
-            if (it.type === 'portal') {
-                glow(it.x, it.y, '#38bdf8', 42);
-                ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-                ctx.fillRect(it.x - 18, it.y - 38, 36, 76);
-                ctx.strokeStyle = '#7dd3fc';
-                ctx.lineWidth = 3;
-                ctx.strokeRect(it.x - 18, it.y - 38, 36, 76);
+            if (it.type === 'passage') {
+                const trim = state.region.palette.trim || '#9b8cff';
+                const ground = state.region.palette.ground || '#19182f';
+                ctx.fillStyle = ground;
+                ctx.fillRect(it.x - 27, it.y - 38, 54, 68);
+                ctx.fillStyle = trim;
+                ctx.fillRect(it.x - 27, it.y - 38, 54, 8);
+                ctx.fillRect(it.x - 27, it.y - 38, 8, 68);
+                ctx.fillRect(it.x + 19, it.y - 38, 8, 68);
+                ctx.fillRect(it.x - 33, it.y + 24, 66, 7);
+                ctx.fillStyle = '#07101c';
+                ctx.fillRect(it.x - 16, it.y - 28, 32, 52);
+                ctx.fillStyle = trim;
+                ctx.fillRect(it.x + 9, it.y - 4, 3, 4);
+                ctx.fillStyle = '#d7e4f0';
+                ctx.font = 'bold 14px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('>', it.x, it.y - 45);
+                ctx.textAlign = 'left';
+            } else if (it.type === 'boss_altar') {
+                const trim = state.region.palette.trim || '#c4b5fd';
+                const ground = state.region.palette.ground || '#19182f';
+                glow(it.x, it.y, trim, 30);
+                ctx.fillStyle = ground;
+                ctx.fillRect(it.x - 25, it.y - 22, 50, 50);
+                ctx.fillStyle = trim;
+                ctx.fillRect(it.x - 25, it.y - 22, 9, 50);
+                ctx.fillRect(it.x + 16, it.y - 22, 9, 50);
+                ctx.fillRect(it.x - 33, it.y + 21, 66, 8);
+                ctx.fillStyle = '#07101c';
+                ctx.fillRect(it.x - 16, it.y - 14, 32, 34);
+                ctx.fillStyle = state.region.palette.accent || '#fef08a';
+                ctx.fillRect(it.x - 5, it.y - 8, 10, 10);
+                ctx.fillRect(it.x - 2, it.y - 19, 4, 32);
             } else if (it.type === 'shrine') {
                 glow(it.x, it.y, '#4ade80', 34);
                 ctx.fillStyle = '#22c55e';

@@ -45,6 +45,7 @@ LD.SaveSystem = (() => {
             },
             world: {
                 unlockedRegions: [...w.unlockedRegions],
+                lastWaystone: w.lastWaystone ? { ...w.lastWaystone } : null,
                 flags: { ...w.flags },
                 hqLevels: { ...w.hqLevels },
                 allyTrust: { ...w.allyTrust },
@@ -132,6 +133,10 @@ LD.SaveSystem = (() => {
         // Restore World
         const w = LD.World.state;
         w.unlockedRegions = data.world.unlockedRegions || ['hq', 'forgotten_lands'];
+        const checkpoint = data.world.lastWaystone;
+        w.lastWaystone = checkpoint && LD.REGIONS[checkpoint.regionId] && Number.isFinite(checkpoint.x)
+            ? { regionId: checkpoint.regionId, x: checkpoint.x }
+            : { regionId: data.regionId, x: data.player.x };
         w.flags = data.world.flags || {};
         w.hqLevels = Object.fromEntries(LD.HQ_STATIONS.map(station => [station.id,
             Math.max(0, Math.min(station.maxLvl, Number(data.world.hqLevels?.[station.id]) || 0))]));

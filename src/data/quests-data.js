@@ -172,5 +172,16 @@ LD.QUESTS = {
             { id: 'boss_abyssal_monarch', text: 'Resolve The Abyssal Monarch', target: 1 }
         ],
         rewards: { xp: 520, shards: 340 }
+    },
+    q_last_vow: {
+        id: 'q_last_vow',
+        title: 'The Vow Beneath the Geode',
+        category: 'Hidden',
+        desc: 'A fractured road below the Crystal Caverns leads to a keeper who remembers the first bargain. Learn Crystal Dash, find the Votive Nave, and decide whether the Last Priest can lay down their watch.',
+        objectives: [
+            { id: 'find_votive_nave', text: 'Find the Votive Nave beyond the crystal seal', target: 1 },
+            { id: 'boss_last_priest', text: 'Resolve the Last Priest', target: 1 }
+        ],
+        rewards: { xp: 720, shards: 900, item: 'greater_potion' }
     }
 };

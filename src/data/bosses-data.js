@@ -269,5 +269,16 @@ LD.BOSS_CATALOGUE = {
             { label: 'Stand calm amidst the void storm', mercy: 55, reply: 'The Seraph\'s six wings slow in silent wonder.' },
             { label: 'Channel Nyx\'s peaceful shadow frequency', mercy: 60, reply: 'It bestows the Time Fragment and bows into shadow.' }
         ]
+    },
+    last_priest: {
+        id: 'last_priest', name: 'THE LAST PRIEST', isMini: false,
+        w: 108, h: 120, hp: 2100, xp: 920, shards: 1000, baseSprite: 'nyx', tint: '#c4b5fd',
+        intro: 'The final keeper of the Votive Seal. They have mistaken an endless watch for an answer.',
+        rewardArtifact: 'art_first_vow',
+        acts: [
+            { label: 'Ask what the prisoner said before the seal closed', mercy: 34, reply: '"It asked us to remember that it had a name. We wrote a number instead."' },
+            { label: 'Tell them the roots and archives kept the forgotten names', mercy: 36, reply: '"Then the kingdom did not lose everyone. Someone carried them forward."' },
+            { label: 'Offer to carry the Votive Seal with both histories intact', mercy: 36, reply: '"Light and shadow, witness and prisoner. You understand why the hinge must stay open."' }
+        ]
     }
 };

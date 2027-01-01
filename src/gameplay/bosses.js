@@ -19,6 +19,7 @@ LD.Bosses = (() => {
         abyssal_monarch: [['void_well', 'gravity_ring'], ['void_well', 'gravity_ring', 'shadow_bolt'], ['void_well', 'gravity_ring', 'illusions', 'solar_wave']],
         solaris_vessel: [['containment_grid', 'core_blast'], ['containment_grid', 'laser_sweep', 'summon_minion'], ['containment_grid', 'laser_lattice', 'core_blast', 'summon_minion']],
         first_light: [['constellation', 'laser_lattice'], ['constellation', 'gravity_ring', 'solar_wave'], ['constellation', 'gravity_ring', 'laser_lattice', 'solar_wave']],
+        last_priest: [['votive_arc', 'blade_rain'], ['votive_arc', 'laser_lattice', 'illusions'], ['votive_arc', 'gravity_ring', 'containment_grid']],
         moss_alpha: [['root_sweep', 'dive_strike'], ['root_sweep', 'shockwave', 'dive_strike'], ['root_sweep', 'blade_rain', 'dive_strike']],
         royal_thornguard: [['heavy_slash', 'root_sweep'], ['heavy_slash', 'root_sweep', 'shockwave'], ['heavy_slash', 'root_sweep', 'blade_rain']],
         prism_colossus: [['crystal_fan', 'crystal_spikes'], ['crystal_fan', 'crystal_spikes', 'core_blast'], ['crystal_spikes', 'crystal_fan', 'laser_sweep']],
@@ -166,6 +167,16 @@ LD.Bosses = (() => {
         LD.Audio.playSFX('solar');
         if (!active.nearlyDead) {
             active.telegraph = `PHASE ${nextPhase}! You can still press [T] to Talk!`;
+        }
+        if (active.id === 'last_priest') {
+            const minX = active.arena.minX;
+            const ground = LD.World.region.groundY;
+            const life = nextPhase === 2 ? 10 : 14;
+            const y = ground - (nextPhase === 2 ? 155 : 225);
+            LD.World.spawnTempPlatform(minX + 150, y, 118, 16, life);
+            LD.World.spawnTempPlatform(minX + 365, y - 54, 118, 16, life);
+            LD.World.spawnTempPlatform(minX + 580, y, 118, 16, life);
+            LD.UI.toast(nextPhase === 2 ? 'The nave rises in three places. The Priest leaves the floor to you.' : 'The final vow breaks the nave open. Platforms will not hold for long!');
         }
     }
 
@@ -344,6 +355,7 @@ LD.Bosses = (() => {
         active.attackAimY = LD.Player.y + LD.Player.h / 2;
         if (active.nearlyDead) return;
         const labels = {
+            votive_arc: 'WARNING: Votive Ring - Find the Quiet Gap!',
             heavy_slash: 'WARNING: Heavy Cleave!',
             shockwave: 'WARNING: Ground Shockwave — Jump!',
             core_blast: 'WARNING: Solar Core Burst!',
@@ -531,6 +543,17 @@ LD.Bosses = (() => {
             heights.slice(0, b.phase + 1).forEach((y, i) => {
                 LD.Engine.spawnProjectile({ x, y, vx: dir * 360, vy: 0, r: 9, dmg: 18 + b.phase * 3, team: 'enemy', life: 2.4, color: i === 1 ? '#facc15' : '#fef08a' });
             });
+        } else if (kind === 'votive_arc') {
+            LD.Audio.playSFX('solar');
+            const count = 10 + b.phase * 2;
+            const safeAngle = Math.atan2((b.attackAimY || pCy) - cy, (b.attackAimX || pCx) - cx);
+            for (let i = 0; i < count; i++) {
+                const angle = Math.PI * 2 * i / count;
+                const difference = Math.atan2(Math.sin(angle - safeAngle), Math.cos(angle - safeAngle));
+                if (Math.abs(difference) < 0.32) continue;
+                const speed = 260 + (i % 2) * 55;
+                LD.Engine.spawnProjectile({ x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 8, dmg: 17 + b.phase * 4, team: 'enemy', life: 2.3, color: '#c4b5fd' });
+            }
         }
     }
 
@@ -544,6 +567,7 @@ LD.Bosses = (() => {
         if (bossId === 'archive_curator') LD.Quests.completeObjective('q_sunken_lore', 'boss_archive_curator');
         if (bossId === 'solar_architect') LD.Quests.completeObjective('q_observatory_sky', 'boss_solar_architect');
         if (bossId === 'abyssal_monarch') LD.Quests.completeObjective('q_abyss_depths', 'boss_abyssal_monarch');
+        if (bossId === 'last_priest') LD.Quests.completeObjective('q_last_vow', 'boss_last_priest');
     }
 
     function onSpared() {
@@ -701,6 +725,17 @@ LD.Bosses = (() => {
                     ctx.closePath();
                     ctx.fill();
                 }
+            } else if (kind === 'votive_arc') {
+                const centerX = active.x + active.w / 2;
+                const centerY = active.y + active.h / 2;
+                const angle = Math.atan2((active.attackAimY || centerY) - centerY, aimX - centerX);
+                ctx.globalAlpha = 0.72;
+                ctx.strokeStyle = '#86efac';
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(centerX + Math.cos(angle) * 260, centerY + Math.sin(angle) * 260);
+                ctx.stroke();
             }
             ctx.restore();
         }

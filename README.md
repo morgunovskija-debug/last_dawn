@@ -41,13 +41,13 @@ Quit stops the music and shows a screen where you can close the tab or return.
 | `F` | Block & Timed Parry |
 | `Q` | Cast Solar Resonator Ability |
 | `1` – `6` | Select Solar Resonator Ability |
-| `E` | Interact (NPCs, Puzzles, Crafting Bench, Chests, Waystones, Portals) |
+| `E` | Interact (NPCs, Puzzles, Crafting Bench, Chests, Waystones, Passages) |
 | `T` | Talk / ACT / Spare Enemies & Bosses (Pacifist & Boss Mercy!) |
 | `H` | Use Quick Healing Potion |
 | `R` | Cycle Equipped Weapon |
 | `I` | Inventory |
 | `C` | Character Equipment, Stats & Skill Tree |
-| `M` | World Map & Fast Travel |
+| `M` | World Map & Discovery Atlas |
 | `N` / `O` | Bestiary & Collections / Companions |
 | `V` / `B` | Pip's healing ward / Bzz-7's weakness scan |
 | `TAB` | Quest Journal & Architect Archives |
@@ -97,6 +97,6 @@ Screenshots go to ignored `test-results/`.
 ## Extending the Game
 
 - **Add Weapons/Gear**: Add an entry to `LD.ITEMS` in `src/data/items-data.js`.
-- **Add Regions**: Add a region entry to `LD.REGIONS` in `src/data/world-data.js` and link portals.
+- **Add Regions**: Add a region entry to `LD.REGIONS` in `src/data/world-data.js` and connect it with physical passages.
 - **Add Enemies**: Add stats/behavior to `TEMPLATES` in `src/gameplay/enemies.js` and draw its sprite in `src/rendering/sprites.js`.
 - **Add Quests/Dialogues**: Add entries to `LD.QUESTS` (`src/data/quests-data.js`) and `LD.DIALOGUES` (`src/data/dialogue-data.js`).
